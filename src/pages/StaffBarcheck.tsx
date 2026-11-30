@@ -1,0 +1,195 @@
+import Icon from '../components/Icon'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import ItemPicker from '../components/ItemPicker'
+import { Chips, Modal, Segmented } from '../components/ui'
+import { toast } from '../components/Toast'
+import { useApp } from '../lib/data'
+import { supabase } from '../lib/supabase'
+import { fmtQty, metrics, money, round2, sizeOf, todayBkk } from '../lib/util'
+import type { Barcheck, Item, Requisition } from '../types'
+
+interface Entry { spoil: string; sale: string; physBtl: string; physOz: string }
+const blank: Entry = { spoil: '', sale: '', physBtl: '', physOz: '' }
+const n = (s: string) => parseFloat(s) || 0
+
+export default function StaffBarcheck({ barId }: { barId: string }) {
+  const { items } = useApp()
+  const date = todayBkk()
+  const [prevClose, setPrevClose] = useState<Map<string, number>>(new Map())
+  const [reqToday, setReqToday] = useState<Map<string, number>>(new Map())
+  const [done, setDone] = useState<Map<string, Barcheck>>(new Map())
+  const [extra, setExtra] = useState<string[]>([])
+  const [entries, setEntries] = useState<Record<string, Entry>>({})
+  const [filter, setFilter] = useState<'todo' | 'done' | 'all'>('todo')
+  const [review, setReview] = useState(false)
+  const [cat, setCat] = useState('ALL')
+  const [q, setQ] = useState('')
+  const [showAll, setShowAll] = useState(false)
+  const [varOnly, setVarOnly] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    const [prev, req, today] = await Promise.all([
+      supabase.from('barchecks').select('item_code,close_qty,check_date').eq('bar_id', barId).lt('check_date', date).order('check_date', { ascending: false }).limit(3000),
+      supabase.from('requisitions').select('item_code,qty').eq('bar_id', barId).eq('req_date', date),
+      supabase.from('barchecks').select('*').eq('bar_id', barId).eq('check_date', date),
+    ])
+    const p = new Map<string, number>()
+    ;((prev.data as Barcheck[]) || []).forEach((r) => { if (!p.has(r.item_code)) p.set(r.item_code, r.close_qty) })
+    setPrevClose(p)
+    const rq = new Map<string, number>()
+    ;((req.data as Requisition[]) || []).forEach((r) => rq.set(r.item_code, (rq.get(r.item_code) || 0) + r.qty))
+    setReqToday(rq)
+    setDone(new Map(((today.data as Barcheck[]) || []).map((r) => [r.item_code, r])))
+  }, [barId, date])
+  useEffect(() => { load(); setEntries({}); setExtra([]) }, [load])
+
+  const rows: Item[] = useMemo(() => {
+    const codes = new Set<string>([...prevClose.entries()].filter(([, v]) => v > 0).map(([k]) => k))
+    reqToday.forEach((_, k) => codes.add(k)); done.forEach((_, k) => codes.add(k)); extra.forEach((k) => codes.add(k))
+    return items.filter((i) => codes.has(i.code))
+  }, [items, prevClose, reqToday, done, extra])
+
+  const set = (code: string, patch: Partial<Entry>) => setEntries((e) => ({ ...e, [code]: { ...(e[code] || blank), ...patch } }))
+
+  const build = (it: Item) => {
+    const e = entries[it.code] || blank
+    const sz = sizeOf(it)
+    const hasPhys = e.physBtl !== '' || e.physOz !== ''
+    const rec = {
+      open_qty: prevClose.get(it.code) || 0,
+      req_qty: round2((reqToday.get(it.code) || 0) * sz),
+      spoil_qty: round2(n(e.spoil) * sz),
+      sale_qty: n(e.sale),
+      phys_qty: hasPhys ? round2(n(e.physBtl) * sz + n(e.physOz)) : null,
+      close_qty: 0,
+    }
+    const m = metrics(it, rec)
+    rec.close_qty = m.close
+    return { rec, m, hasPhys }
+  }
+
+  const baseSet = new Set(rows.map((r) => r.code))
+  const touched = (it: Item) => { const e = entries[it.code]; return !!e && (e.spoil !== '' || e.sale !== '' || e.physBtl !== '' || e.physOz !== '') }
+  const list = showAll ? items.filter((i) => i.active) : rows
+  const pending = list.filter((it) => !done.has(it.code) && (baseSet.has(it.code) || touched(it)))
+  const counted = pending.filter((it) => build(it).hasPhys).length
+  const rowCats = [...new Set(list.map((i) => i.grp))]
+  const shownAll = list.filter((it) => (filter === 'all' || (filter === 'done') === done.has(it.code)) && (cat === 'ALL' || it.grp === cat) &&
+    (!q || it.name.toLowerCase().includes(q.toLowerCase()) || it.code.includes(q)) &&
+    (!varOnly || (() => { const m = done.get(it.code) ? metrics(it, done.get(it.code)!) : build(it).m; return m.sysClose < 0 || m.variance !== 0 })()))
+  const shown = showAll ? shownAll.slice(0, 80) : shownAll
+
+  const submit = async () => {
+    const payload = pending.map((it) => {
+      const { rec, m } = build(it)
+      return { check_date: date, bar_id: barId, item_code: it.code, ...rec, close_qty: m.close }
+    })
+    setBusy(true)
+    const { error } = await supabase.from('barchecks').insert(payload)
+    setBusy(false)
+    if (error) return toast('บันทึกไม่สำเร็จ: ' + error.message, true)
+    toast('บันทึกผลเช็คสต็อกเรียบร้อย')
+    window.dispatchEvent(new Event('bc-refresh'))
+    setEntries({}); setReview(false); setFilter('done')
+    await load()
+  }
+
+  const reviewRows = pending.map((it) => ({ it, ...build(it) }))
+  const notCounted = reviewRows.filter((r) => !r.hasPhys).length
+
+  return (
+    <>
+      <div className="page-head">
+        <div><h1>เช็คสต็อก</h1><p className="sub">ยอดเปิดมาจากยอดปิดเมื่อวาน · เบิกเข้าอัตโนมัติจากใบเบิกวันนี้</p></div>
+        <Segmented value={filter} onChange={setFilter} options={[{ id: 'todo', label: `ต้องนับ (${pending.length})` }, { id: 'done', label: `ส่งแล้ว (${done.size})` }, { id: 'all', label: 'ทั้งหมด' }]} />
+      </div>
+
+      {pending.length > 0 && (
+        <div className="progress-card">
+          <div className="row-between"><b>นับแล้ว {counted} / {pending.length} รายการ</b><span className="muted small">{Math.round((counted / pending.length) * 100)}%</span></div>
+          <div className="bar-track"><div className="bar-fill" style={{ width: `${(counted / pending.length) * 100}%` }} /></div>
+        </div>
+      )}
+
+      <div className="toolbar row">
+        <input className="input search" style={{ maxWidth: 260 }} placeholder="กรองรายการที่นับ" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div style={{ flex: 1, minWidth: 240, maxWidth: 420 }}><ItemPicker items={items} onPick={(it) => setExtra((x) => (x.includes(it.code) ? x : [...x, it.code]))} placeholder="เพิ่มสินค้าที่ต้องการนับ (ค้นหา)" /></div>
+      </div>
+      {rowCats.length > 1 && <Chips value={cat} onChange={setCat} options={rowCats} />}
+      <div className="filter-bar">
+        <label className="check"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> แสดงสินค้าทั้งหมดในระบบ</label>
+        <label className="check"><input type="checkbox" checked={varOnly} onChange={(e) => setVarOnly(e.target.checked)} /> เฉพาะรายการที่ยอดต่าง / ติดลบ</label>
+        <span className="muted small">{shownAll.length} รายการ{showAll && shownAll.length > 80 ? ' (แสดง 80 แรก — ใช้ค้นหา/หมวดหมู่เพื่อกรอง)' : ''}</span>
+        {(q || cat !== 'ALL' || varOnly || showAll) && <button className="link" onClick={() => { setQ(''); setCat('ALL'); setVarOnly(false); setShowAll(false) }}>ล้างตัวกรอง</button>}
+      </div>
+
+      <div className="check-list">
+        {shown.length === 0 && <div className="empty-box">{rows.length === 0 ? 'ยังไม่มีรายการให้นับ — เบิกของก่อน หรือเพิ่มสินค้าด้านบน' : 'ไม่มีรายการในมุมมองนี้'}</div>}
+        {shown.map((it) => {
+          const locked = done.get(it.code)
+          const e = entries[it.code] || blank
+          const view = locked ? { rec: locked, m: metrics(it, locked), hasPhys: locked.phys_qty !== null } : build(it)
+          const m = view.m
+          const pour = it.size > 1
+          const state = m.sysClose < 0 ? 'err' : view.hasPhys && m.variance !== 0 ? 'warn' : view.hasPhys ? 'ok' : 'idle'
+          return (
+            <div key={it.code} className={'check-card ' + state + (locked ? ' locked' : '')}>
+              <div className="check-head">
+                <div><div className="item-name">{it.name}</div><div className="item-meta">{it.code} · {it.unit}</div></div>
+                {locked ? <span className="badge neutral"><Icon name="lock" size={12} /> ส่งแล้ว</span>
+                  : state === 'err' ? <span className="badge err">ติดลบ</span>
+                  : state === 'warn' ? <span className="badge warn">ต่าง {m.variance > 0 ? '+' : ''}{m.variance}</span>
+                  : state === 'ok' ? <span className="badge ok">ตรง ✓</span>
+                  : <span className="badge neutral">ยังไม่นับ</span>}
+              </div>
+              <div className="stat-row">
+                <div><span>ยอดเปิด</span><b>{fmtQty(it, m.open)}</b></div>
+                <div><span>เบิกเข้า</span><b>{fmtQty(it, m.req)}</b></div>
+                <div><span>เสีย</span><b>{fmtQty(it, m.spoil)}</b></div>
+                <div><span>ขาย</span><b>{m.sale}</b></div>
+                <div className="hl"><span>ในระบบ</span><b>{fmtQty(it, m.sysClose)}</b></div>
+              </div>
+              {locked ? (
+                <div className="stat-row result">
+                  <div><span>นับจริง</span><b>{view.hasPhys ? fmtQty(it, m.close) : 'ไม่ได้นับ'}</b></div>
+                  <div><span>ส่วนต่าง</span><b className={m.variance < 0 ? 'neg' : ''}>{m.variance || '-'}</b></div>
+                  <div><span>ยอดขาย ฿</span><b>{money(m.rev)}</b></div>
+                </div>
+              ) : (
+                <div className="inputs">
+                  <label>เสีย/โอนออก ({it.unit})<input type="number" inputMode="decimal" step="any" min="0" value={e.spoil} onChange={(x) => set(it.code, { spoil: x.target.value })} /></label>
+                  <label>ขาย POS ({pour ? 'oz' : it.unit})<input type="number" inputMode="decimal" step="any" min="0" value={e.sale} onChange={(x) => set(it.code, { sale: x.target.value })} /></label>
+                  <label>นับจริง ({pour ? 'ขวด' : it.unit})<input className="strong" type="number" inputMode="decimal" step="any" min="0" value={e.physBtl} onChange={(x) => set(it.code, { physBtl: x.target.value })} /></label>
+                  {pour && <label>นับจริง (oz)<input className="strong" type="number" inputMode="decimal" step="any" min="0" value={e.physOz} onChange={(x) => set(it.code, { physOz: x.target.value })} /></label>}
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+
+      {pending.length > 0 && (
+        <div className="cart-bar">
+          <div><b>{counted}/{pending.length}</b><span className="muted"> นับแล้ว</span></div>
+          <button className="btn btn-primary" onClick={() => setReview(true)}>ตรวจสอบและส่งผลเช็ค →</button>
+        </div>
+      )}
+
+      {review && (
+        <Modal title="ตรวจสอบผลเช็คสต็อก" onClose={() => setReview(false)}
+          footer={<><button className="btn btn-ghost" onClick={() => setReview(false)}>กลับไปแก้ไข</button><button className="btn btn-primary" disabled={busy} onClick={submit}>{busy ? 'กำลังส่ง...' : 'ยืนยันส่งผลเช็ค'}</button></>}>
+          <div className="notice"><Icon name="alert" size={16} /> เมื่อส่งแล้วจะ<b>แก้ไขไม่ได้</b>{notCounted > 0 && <> · มี <b>{notCounted}</b> รายการที่ยังไม่ได้นับ (จะใช้ยอดในระบบเป็นยอดปิด)</>}</div>
+          <div className="list">
+            {reviewRows.map(({ it, m, hasPhys }) => (
+              <div className="list-row" key={it.code}>
+                <div><b>{it.name}</b><div className="muted small">ระบบ {fmtQty(it, m.sysClose)} → ปิด {fmtQty(it, m.close)}</div></div>
+                {hasPhys ? (m.variance ? <span className="badge warn">ต่าง {m.variance > 0 ? '+' : ''}{m.variance}</span> : <span className="badge ok">ตรง</span>) : <span className="badge neutral">ไม่ได้นับ</span>}
+              </div>
+            ))}
+          </div>
+        </Modal>
+      )}
+    </>
+  )
+}

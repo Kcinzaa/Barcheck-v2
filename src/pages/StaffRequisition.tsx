@@ -1,0 +1,142 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import Icon from '../components/Icon'
+import ItemPickModal from '../components/ItemPickModal'
+import { Modal } from '../components/ui'
+import { toast } from '../components/Toast'
+import { useApp } from '../lib/data'
+import { supabase } from '../lib/supabase'
+import { round2, todayBkk } from '../lib/util'
+import type { Item, Requisition } from '../types'
+
+export default function StaffRequisition({ barId }: { barId: string }) {
+  const { items, bars, profile, reloadItems } = useApp()
+  const date = todayBkk()
+  const bar = bars.find((b) => b.id === barId)
+  const [draft, setDraft] = useState<Record<string, number>>({})
+  const [saved, setSaved] = useState<Requisition[]>([])
+  const [approver, setApprover] = useState('')
+  const [issuer, setIssuer] = useState('')
+  const [picking, setPicking] = useState(false)
+  const [confirm, setConfirm] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  const loadSaved = useCallback(async () => {
+    const { data } = await supabase.from('requisitions').select('*').eq('req_date', date).eq('bar_id', barId).order('created_at', { ascending: false })
+    setSaved((data as Requisition[]) || [])
+  }, [date, barId])
+  useEffect(() => { loadSaved(); setDraft({}) }, [loadSaved])
+
+  const byCode = useMemo(() => new Map(items.map((i) => [i.code, i])), [items])
+  const lines = Object.entries(draft)
+  const totalQty = round2(lines.reduce((s, [, v]) => s + v, 0))
+  const batches = useMemo(() => { const m = new Map<string, Requisition[]>(); saved.forEach((r) => m.set(r.batch_id, [...(m.get(r.batch_id) || []), r])); return [...m.values()] }, [saved])
+  const nextDoc = `REQ-${date.replace(/-/g, '')}-${bar?.code.replace('BAR-', '') || '00'}-${batches.length + 1}`
+
+  const set = (code: string, v: number) => setDraft((d) => { const n = { ...d }; if (v > 0) n[code] = round2(v); else delete n[code]; return n })
+
+  // จัดกลุ่มตามหมวดหมู่ (เหมือนใบเบิกเดิม)
+  const grouped = useMemo(() => {
+    const g = new Map<string, { it: Item; qty: number }[]>()
+    Object.entries(draft).forEach(([code, qty]) => {
+      const it = byCode.get(code); if (!it) return
+      g.set(it.grp, [...(g.get(it.grp) || []), { it, qty }])
+    })
+    return [...g.entries()]
+  }, [draft, byCode])
+
+  const submit = async () => {
+    setBusy(true)
+    const batch = crypto.randomUUID()
+    const { error } = await supabase.from('requisitions').insert(
+      lines.map(([c, qty]) => ({ req_date: date, bar_id: barId, item_code: c, qty, batch_id: batch, doc_no: nextDoc, approver, issuer })),
+    )
+    setBusy(false)
+    if (error) return toast('บันทึกไม่สำเร็จ: ' + error.message, true)
+    toast(`ส่งใบเบิก ${nextDoc} (${lines.length} รายการ) เรียบร้อย`)
+    window.dispatchEvent(new Event('bc-refresh'))
+    setDraft({}); setConfirm(false); setApprover(''); setIssuer('')
+    await Promise.all([loadSaved(), reloadItems()])
+  }
+
+  let n = 0
+  return (
+    <>
+      <div className="req-grid">
+        <section className="req-left">
+      <div className="doc-head">
+        <div className="doc-title"><h3>ใบเบิกของ · <span>{bar?.name} ({bar?.code})</span></h3><span className="badge neutral">ฉบับร่าง</span></div>
+        <div className="row">
+          <button className="btn btn-soft" onClick={() => setPicking(true)}><Icon name="plus" size={16} /> เลือกสินค้า</button>
+          {lines.length > 0 && <button className="btn btn-ghost" onClick={() => setDraft({})}>ล้างรายการ</button>}
+          <button className="btn btn-primary" disabled={!lines.length} onClick={() => setConfirm(true)}>ยืนยันการเบิก</button>
+        </div>
+      </div>
+
+      <div className="doc-fields">
+        <label>เลขที่ใบเบิก<input className="input mono" value={nextDoc} readOnly /></label>
+        <label>ผู้ขอเบิก<input className="input" value={profile?.full_name || ''} readOnly /></label>
+        <label>ผู้อนุมัติ<input className="input" value={approver} onChange={(e) => setApprover(e.target.value)} placeholder="ชื่อผู้อนุมัติ" /></label>
+        <label>ผู้จ่ายของ<input className="input" value={issuer} onChange={(e) => setIssuer(e.target.value)} placeholder="ชื่อผู้จ่ายของ" /></label>
+      </div>
+
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>รหัส</th><th>หมวดหมู่</th><th>รายการสินค้าที่เบิก</th><th>หน่วย</th><th className="r">สต็อกคลังกลาง</th><th className="r">จำนวนเบิก</th><th /></tr></thead>
+          <tbody>
+            {lines.length === 0 && (
+              <tr><td colSpan={8} className="empty">
+                ยังไม่มีรายการในใบเบิกนี้<br />
+                <button className="btn btn-primary" style={{ marginTop: 12 }} onClick={() => setPicking(true)}><Icon name="plus" size={16} /> เลือกสินค้าที่ต้องการเบิก</button>
+              </td></tr>
+            )}
+            {grouped.map(([g, rows]) => [
+              <tr key={'g' + g} className="grp-row"><td colSpan={6}>หมวดหมู่: {g} ({rows.length} รายการ)</td><td className="r mono">รวมหมวด: {round2(rows.reduce((s, r) => s + r.qty, 0))}</td><td /></tr>,
+              ...rows.map(({ it, qty }) => { n++; return (
+                <tr key={it.code}>
+                  <td className="mono">{n}</td><td className="mono">{it.code}</td><td><span className="badge neutral">{it.grp}</span></td>
+                  <td><b>{it.name}</b></td><td>{it.unit}</td><td className="r mono"><b>{it.soh}</b></td>
+                  <td className="r"><input className="num-cell" type="number" step="any" min="0" max={it.soh} value={qty} onChange={(e) => set(it.code, Math.min(it.soh, parseFloat(e.target.value) || 0))} /></td>
+                  <td><button className="btn btn-danger-outline btn-sm" onClick={() => set(it.code, 0)}>ลบ</button></td>
+                </tr>) }),
+            ])}
+          </tbody>
+          {lines.length > 0 && <tfoot><tr><td colSpan={6} className="r"><b>รวมทั้งหมด ({lines.length} รายการ)</b></td><td className="r mono"><b>{totalQty}</b></td><td /></tr></tfoot>}
+        </table>
+      </div>
+
+        </section>
+        <aside className="req-right">
+        {batches.length === 0 && <div className="empty-box">ยังไม่มีใบเบิกที่ส่งวันนี้</div>}
+        {batches.length > 0 && (
+        <div className="sent-block">
+          <div className="panel-head"><h2>ใบเบิกที่ส่งแล้ววันนี้ ({batches.length})</h2><span className="badge neutral"><Icon name="lock" size={12} /> อ่านอย่างเดียว</span></div>
+          {batches.map((b) => (
+            <details key={b[0].batch_id} className="sent-doc">
+              <summary>
+                <span className="mono"><b>{b[0].doc_no}</b></span>
+                <span className="muted small">{new Date(b[0].created_at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น. · {b.length} รายการ · รวม {round2(b.reduce((s, r) => s + r.qty, 0))}{b[0].approver && ` · อนุมัติ: ${b[0].approver}`}{b[0].issuer && ` · จ่าย: ${b[0].issuer}`}</span>
+                <span className="badge ok">ยืนยันแล้ว</span>
+              </summary>
+              <div className="list">
+                {b.map((r) => { const it = byCode.get(r.item_code); return (
+                  <div className="list-row" key={r.id}><div><b>{it?.name || r.item_code}</b><div className="muted small">{r.item_code}</div></div><div className="qty-pill">{r.qty} <span>{it?.unit}</span></div></div>) })}
+              </div>
+            </details>
+          ))}
+        </div>
+      )}
+        </aside>
+      </div>
+
+      {picking && <ItemPickModal title="เลือกสินค้าที่ต้องการเบิก" items={items} selected={draft} onSet={set} onClose={() => setPicking(false)} />}
+
+      {confirm && (
+        <Modal title={`ยืนยันส่งใบเบิก ${nextDoc}`} onClose={() => setConfirm(false)}
+          footer={<><button className="btn btn-ghost" onClick={() => setConfirm(false)}>กลับไปแก้ไข</button><button className="btn btn-primary" disabled={busy} onClick={submit}>{busy ? 'กำลังส่ง...' : 'ยืนยันส่งใบเบิก'}</button></>}>
+          <div className="notice"><Icon name="alert" size={16} /><span>เมื่อส่งแล้วจะ<b>แก้ไขหรือลบไม่ได้</b> และระบบจะตัดสต็อกคลังกลางทันที กรุณาตรวจสอบให้ถูกต้อง</span></div>
+          <div className="muted small">{bar?.name} · {lines.length} รายการ · รวม {totalQty}{approver && ` · ผู้อนุมัติ ${approver}`}{issuer && ` · ผู้จ่ายของ ${issuer}`}</div>
+        </Modal>
+      )}
+    </>
+  )
+}
