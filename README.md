@@ -32,17 +32,15 @@ npm run dev          # ใส่ VITE_DEMO=true ใน .env.local
 > ห้ามใส่ `service_role` หรือ `secret` key ในแอปหรือส่งให้ใคร — ใช้เฉพาะ anon/publishable key
 > ความปลอดภัยของข้อมูลบังคับที่ฐานข้อมูลด้วย Row Level Security ไม่ใช่แค่ซ่อนปุ่มในหน้าเว็บ
 
-## อัปเดตเว็บบน Vercel หลังแก้โค้ด
-โปรเจกต์ `barcheck` ในบัญชี Vercel `kcinzaa` — ทำใน PowerShell ที่โฟลเดอร์ `app`:
+## อัปเดตเว็บ (อัตโนมัติ)
+Vercel ผูกกับ GitHub repo `Kcinzaa/Barcheck-v2` แล้ว — แก้โค้ด แล้ว push เข้า branch `main` เว็บจะ build และอัปเดตเอง (ประมาณ 30-60 วินาที)
 ```
-npm run build
-New-Item -ItemType Directory -Force ..\deploy\barcheck | Out-Null
-Copy-Item .\dist\* ..\deploy\barcheck -Recurse -Force
-Set-Location ..\deploy\barcheck
-npx vercel deploy --prod --yes
+git add -A
+git commit -m "อธิบายสิ่งที่แก้"
+git push
 ```
-ค่า `VITE_*` ถูกฝังตอน build (anon key เป็นคีย์สาธารณะ) และ `.env.local` ต้องไม่มี `VITE_DEMO`
-ทางเลือก: GitHub Pages อัตโนมัติด้วย `.github/workflows/deploy.yml` (ต้องตั้ง Variables 3 ตัวตามหัวไฟล์)
+ตัวแปรที่ตั้งไว้บน Vercel (Project → Settings → Environment Variables): VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_ADMIN_FN (ค่าสาธารณะทั้งหมด)
+ถ้า build พลาด เว็บเดิมที่ใช้อยู่จะไม่ถูกแทนที่ — ดู log ได้ที่ Vercel → Deployments
 
 ## สิทธิ์
 - **staff**: เบิกของ + เช็คสต็อก ได้ทุกบาร์ เฉพาะ "วันนี้" เพิ่มได้อย่างเดียว แก้/ลบไม่ได้
