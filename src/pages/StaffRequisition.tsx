@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Icon from '../components/Icon'
 import ItemPickModal from '../components/ItemPickModal'
-import { Modal } from '../components/ui'
+import { Modal, Stepper } from '../components/ui'
 import { toast } from '../components/Toast'
 import { useApp } from '../lib/data'
 import { supabase } from '../lib/supabase'
@@ -19,6 +19,7 @@ export default function StaffRequisition({ barId }: { barId: string }) {
   const [picking, setPicking] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [fieldsOpen, setFieldsOpen] = useState(false)
 
   const loadSaved = useCallback(async () => {
     const { data } = await supabase.from('requisitions').select('*').eq('req_date', date).eq('bar_id', barId).order('created_at', { ascending: false })
@@ -63,23 +64,27 @@ export default function StaffRequisition({ barId }: { barId: string }) {
     <>
       <div className="req-grid">
         <section className="req-left">
-      <div className="doc-head">
+      <div className="doc-head d-only">
         <div className="doc-title"><h3>ใบเบิกของ · <span>{bar?.name} ({bar?.code})</span></h3><span className="badge neutral">ฉบับร่าง</span></div>
-        <div className="row">
+        <div className="row d-only">
           <button className="btn btn-soft" onClick={() => setPicking(true)}><Icon name="plus" size={16} /> เลือกสินค้า</button>
           {lines.length > 0 && <button className="btn btn-ghost" onClick={() => setDraft({})}>ล้างรายการ</button>}
           <button className="btn btn-primary" disabled={!lines.length} onClick={() => setConfirm(true)}>ยืนยันการเบิก</button>
         </div>
       </div>
 
-      <div className="doc-fields">
+      <button className="m-only m-toggle" onClick={() => setFieldsOpen(!fieldsOpen)} aria-expanded={fieldsOpen}>
+        <span>เลขที่ <b className="mono">{nextDoc}</b></span>
+        <span>ผู้อนุมัติ / ผู้จ่ายของ <Icon name="chevron" size={16} className={fieldsOpen ? 'flip' : ''} /></span>
+      </button>
+      <div className={'doc-fields' + (fieldsOpen ? ' open' : '')}>
         <label>เลขที่ใบเบิก<input className="input mono" value={nextDoc} readOnly /></label>
         <label>ผู้ขอเบิก<input className="input" value={profile?.full_name || ''} readOnly /></label>
         <label>ผู้อนุมัติ<input className="input" value={approver} onChange={(e) => setApprover(e.target.value)} placeholder="ชื่อผู้อนุมัติ" /></label>
         <label>ผู้จ่ายของ<input className="input" value={issuer} onChange={(e) => setIssuer(e.target.value)} placeholder="ชื่อผู้จ่ายของ" /></label>
       </div>
 
-      <div className="table-wrap">
+      <div className="table-wrap d-only">
         <table>
           <thead><tr><th>#</th><th>รหัส</th><th>หมวดหมู่</th><th>รายการสินค้าที่เบิก</th><th>หน่วย</th><th className="r">สต็อกคลังกลาง</th><th className="r">จำนวนเบิก</th><th /></tr></thead>
           <tbody>
@@ -104,6 +109,32 @@ export default function StaffRequisition({ barId }: { barId: string }) {
         </table>
       </div>
 
+      <div className="m-only m-lines">
+        {lines.length === 0 && (
+          <div className="m-empty">
+            <div className="m-empty-ico"><Icon name="box" size={30} /></div>
+            <b>ยังไม่มีรายการในใบเบิก</b>
+            <span>กด "เลือกสินค้า" ด้านล่างเพื่อเริ่มเบิกของ</span>
+          </div>
+        )}
+        {grouped.map(([g, rows]) => (
+          <section key={g} className="m-group">
+            <div className="m-grp"><span>{g}</span><em>{rows.length} รายการ · รวม {round2(rows.reduce((a, r) => a + r.qty, 0))}</em></div>
+            {rows.map(({ it, qty }) => (
+              <div className="m-line" key={it.code}>
+                <div className="m-line-main">
+                  <b>{it.name}</b>
+                  <small>{it.code} · {it.unit} · คลัง {it.soh}</small>
+                </div>
+                <Stepper value={qty} max={it.soh} onChange={(v) => set(it.code, v)} />
+                <button className="m-del" onClick={() => set(it.code, 0)} aria-label={'ลบ ' + it.name}><Icon name="x" size={18} /></button>
+              </div>
+            ))}
+          </section>
+        ))}
+        {lines.length > 0 && <div className="m-total">รวมทั้งหมด <b>{lines.length}</b> รายการ · จำนวน <b>{totalQty}</b></div>}
+      </div>
+
         </section>
         <aside className="req-right">
         {batches.length === 0 && <div className="empty-box">ยังไม่มีใบเบิกที่ส่งวันนี้</div>}
@@ -126,6 +157,12 @@ export default function StaffRequisition({ barId }: { barId: string }) {
         </div>
       )}
         </aside>
+      </div>
+
+      <div className="m-only m-actionbar no-print">
+        <button className="btn btn-soft" onClick={() => setPicking(true)}><Icon name="plus" size={18} /> เลือกสินค้า</button>
+        {lines.length > 0 && <button className="btn btn-ghost m-clear" onClick={() => setDraft({})} aria-label="ล้างรายการ">ล้าง</button>}
+        <button className="btn btn-primary" disabled={!lines.length} onClick={() => setConfirm(true)}>ยืนยันการเบิก{lines.length ? ' (' + lines.length + ')' : ''}</button>
       </div>
 
       {picking && <ItemPickModal title="เลือกสินค้าที่ต้องการเบิก" items={items} selected={draft} onSet={set} onClose={() => setPicking(false)} />}

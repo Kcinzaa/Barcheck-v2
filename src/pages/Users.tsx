@@ -75,23 +75,23 @@ export default function Users() {
     <>
       <div className="page-head"><div><h1>ผู้ใช้งาน</h1><p className="sub">กำหนดบทบาทและบาร์เริ่มต้นของแต่ละบัญชี (พนักงานสลับไปบาร์อื่นได้)</p></div><div className="row"><button className="btn btn-ghost" onClick={backup}><Icon name="database" size={15} /> สำรองข้อมูล (JSON)</button><button className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" size={15} /> เพิ่มผู้ใช้</button></div></div>
             <div className="panel"><div className="table-wrap">
-        <table>
+        <table className="rtable">
           <thead><tr><th>Username</th><th>ชื่อ</th><th>บทบาท</th><th>บาร์ประจำ</th><th>ใช้งาน</th><th /></tr></thead>
           <tbody>
             {users.map((u) => {
               const v = { ...u, ...edit[u.id] }
               return (
                 <tr key={u.id}>
-                  <td className="mono">{u.username}</td>
-                  <td><input className="input" value={v.full_name} onChange={(e) => patch(u.id, { full_name: e.target.value })} /></td>
-                  <td>
+                  <td className="mono c-name" data-label="Username"><b>{u.username}</b></td>
+                  <td data-label="ชื่อ"><input className="input" value={v.full_name} onChange={(e) => patch(u.id, { full_name: e.target.value })} /></td>
+                  <td data-label="บทบาท">
                     <Select value={v.role} onChange={(r) => patch(u.id, { role: r as Role })} minWidth={170} options={[{ value: 'staff', label: 'Bar Staff', sub: 'เบิก/เช็คสต็อก' }, { value: 'supervisor', label: 'Supervisor', sub: 'ดูข้อมูล' }, { value: 'admin', label: 'Admin', sub: 'จัดการทั้งหมด' }]} />
                   </td>
-                  <td>
+                  <td data-label="บาร์เริ่มต้น">
                     <Select value={v.bar_id || ''} onChange={(b) => patch(u.id, { bar_id: b || null })} minWidth={200} options={[{ value: '', label: 'ทุกบาร์' }, ...bars.map((b) => ({ value: b.id, label: b.name, sub: b.code }))]} />
                   </td>
-                  <td><input type="checkbox" checked={v.active} onChange={(e) => patch(u.id, { active: e.target.checked })} /></td>
-                  <td className="nowrap">{edit[u.id] && <button className="btn btn-primary btn-sm" onClick={() => save(u.id)}>บันทึก</button>} <button className="btn btn-ghost btn-sm" onClick={() => resetPassword(u)}><Icon name="key" size={13} /> ตั้งรหัสผ่านใหม่</button></td>
+                  <td data-label="ใช้งาน"><input type="checkbox" checked={v.active} onChange={(e) => patch(u.id, { active: e.target.checked })} /></td>
+                  <td className="nowrap c-act">{edit[u.id] && <button className="btn btn-primary btn-sm" onClick={() => save(u.id)}>บันทึก</button>} <button className="btn btn-ghost btn-sm" onClick={() => resetPassword(u)}><Icon name="key" size={13} /> ตั้งรหัสผ่านใหม่</button></td>
                 </tr>
               )
             })}

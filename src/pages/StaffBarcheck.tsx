@@ -101,7 +101,7 @@ export default function StaffBarcheck({ barId }: { barId: string }) {
   return (
     <>
       <div className="page-head">
-        <div><h1>เช็คสต็อก</h1><p className="sub">ยอดเปิดมาจากยอดปิดเมื่อวาน · เบิกเข้าอัตโนมัติจากใบเบิกวันนี้</p></div>
+        <div><h1>เช็คสต็อก</h1><p className="sub hide-m">ยอดเปิดมาจากยอดปิดเมื่อวาน · เบิกเข้าอัตโนมัติจากใบเบิกวันนี้</p></div>
         <Segmented value={filter} onChange={setFilter} options={[{ id: 'todo', label: `ต้องนับ (${pending.length})` }, { id: 'done', label: `ส่งแล้ว (${done.size})` }, { id: 'all', label: 'ทั้งหมด' }]} />
       </div>
 
@@ -113,7 +113,7 @@ export default function StaffBarcheck({ barId }: { barId: string }) {
       )}
 
       <div className="toolbar row">
-        <input className="input search" style={{ maxWidth: 260 }} placeholder="กรองรายการที่นับ" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input search d-only" style={{ maxWidth: 260 }} placeholder="กรองรายการที่นับ" value={q} onChange={(e) => setQ(e.target.value)} />
         <div style={{ flex: 1, minWidth: 240, maxWidth: 420 }}><ItemPicker items={items} onPick={(it) => setExtra((x) => (x.includes(it.code) ? x : [...x, it.code]))} placeholder="เพิ่มสินค้าที่ต้องการนับ (ค้นหา)" /></div>
       </div>
       {rowCats.length > 1 && <Chips value={cat} onChange={setCat} options={rowCats} />}

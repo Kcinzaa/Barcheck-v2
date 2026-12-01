@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Logo } from './components/ui'
 import Icon from './components/Icon'
 import BarRail, { type BarStatus } from './components/BarRail'
+import Sheet from './components/Sheet'
 import { ToastHost, toast } from './components/Toast'
 import { useApp } from './lib/data'
 import { configured, demo, supabase } from './lib/supabase'
@@ -9,7 +10,7 @@ import { thaiDate, todayBkk } from './lib/util'
 import Login from './pages/Login'
 import StaffBarcheck from './pages/StaffBarcheck'
 import StaffRequisition from './pages/StaffRequisition'
-import SupervisorHub from './pages/SupervisorHub'
+import SupervisorHub, { HUB_TABS, type HubTab } from './pages/SupervisorHub'
 import type { Role } from './types'
 
 /** ตัวอักษรแรกแบบครบกลุ่มอักขระ (ไม่ตัดสระ/วรรณยุกต์ไทยหาย) */
@@ -21,8 +22,9 @@ const firstLetter = (s: string) => {
 }
 
 const ROLE_LABEL: Record<Role, string> = { staff: 'พนักงานบาร์', supervisor: 'ผู้ดูแล', admin: 'ผู้ดูแลระบบ' }
+const isMobile = () => window.matchMedia('(max-width: 900px)').matches
 
-/** โครงแบบพอดีหน้าจอ: แถบบนคงที่ + แถบบาร์ด้านซ้าย + พื้นที่ทำงาน (เลื่อนเฉพาะในกรอบของมัน) */
+/** เดสก์ท็อป: แถบบน + แถบบาร์ซ้าย + แท็บ | มือถือ: แถบบนเล็ก + เมนูล่าง + แผงเลือกบาร์เลื่อนขึ้นจากด้านล่าง */
 export default function App() {
   const { session, profile, bars, loading, signOut } = useApp()
   const [pickedBar, setPickedBar] = useState(() => { try { return localStorage.getItem('bc_bar') || '' } catch { return '' } })
@@ -31,6 +33,8 @@ export default function App() {
   const [tick, setTick] = useState(0)
   const [barTab, setBarTab] = useState<'req' | 'check'>('req')
   const [mode, setMode] = useState<'work' | 'sup'>('work')
+  const [supTab, setSupTab] = useState<HubTab>('overview')
+  const [sheet, setSheet] = useState<null | 'bar' | 'account'>(null)
 
   useEffect(() => { const f = () => setTick((t) => t + 1); window.addEventListener('bc-refresh', f); return () => window.removeEventListener('bc-refresh', f) }, [])
 
@@ -74,6 +78,7 @@ export default function App() {
   const bar = bars.find((b) => b.id === barId)
   const st = status[barId] || { req: 0, chk: 0 }
   const view = canWork && canSup ? mode : canWork ? 'work' : 'sup'
+  const isAdmin = role === 'admin'
 
   const changePassword = async () => {
     const p = prompt('รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)')
@@ -82,6 +87,7 @@ export default function App() {
     const { error } = await supabase.auth.updateUser({ password: p })
     toast(error ? error.message : 'เปลี่ยนรหัสผ่านแล้ว', !!error)
   }
+  const goUsers = () => { setMode('sup'); setSupTab('users'); setSheet(null) }
 
   return (
     <div className="app">
@@ -95,10 +101,10 @@ export default function App() {
         )}
         <div className="top-date"><Icon name="calendar" size={15} /> {thaiDate(todayBkk())}</div>
         <div className="top-user">
-          <div className="avatar">{firstLetter(profile.full_name)}</div>
+          <button className="avatar" onClick={() => isMobile() && setSheet('account')} aria-label="บัญชีของฉัน">{firstLetter(profile.full_name)}</button>
           <div className="top-user-info"><b>{profile.full_name}</b><span>{ROLE_LABEL[profile.role]}</span></div>
-          <button className="icon-btn" title="เปลี่ยนรหัสผ่าน" onClick={changePassword}><Icon name="key" size={17} /></button>
-          <button className="icon-btn" title="ออกจากระบบ" onClick={signOut}><Icon name="logout" size={17} /></button>
+          <button className="icon-btn d-only" title="เปลี่ยนรหัสผ่าน" onClick={changePassword}><Icon name="key" size={17} /></button>
+          <button className="icon-btn d-only" title="ออกจากระบบ" onClick={signOut}><Icon name="logout" size={17} /></button>
         </div>
       </header>
       {demo && <div className="demo-banner no-print">โหมดเดโม — ข้อมูลเก็บในเบราว์เซอร์นี้เท่านั้น ไม่ได้เชื่อมต่อ Supabase</div>}
@@ -107,10 +113,19 @@ export default function App() {
         {view === 'work' && <BarRail bars={bars} value={barId} onChange={chooseBar} status={status} />}
         <main className="app-main">
           {view === 'work' ? (
-            !barId ? <div className="empty-box">เลือกบาร์ที่ปฏิบัติงานทางซ้ายก่อน</div> : (
+            !barId ? (
+              <div className="empty-box">
+                เลือกบาร์ที่ปฏิบัติงานก่อน
+                <button className="btn btn-primary m-only" style={{ marginTop: 12 }} onClick={() => setSheet('bar')}><Icon name="pin" size={16} /> เลือกบาร์</button>
+              </div>
+            ) : (
               <>
                 <div className="work-bar no-print">
-                  <div className="work-who"><span className="chip-ico"><Icon name="pin" size={16} /></span><div><b>{bar?.name}</b><small>{bar?.code}</small></div></div>
+                  <button className="work-who" onClick={() => isMobile() && setSheet('bar')} aria-label="เปลี่ยนบาร์">
+                    <span className="chip-ico"><Icon name="pin" size={16} /></span>
+                    <div><b>{bar?.name}</b><small>{bar?.code}</small></div>
+                    <span className="m-only work-change">เปลี่ยนบาร์ <Icon name="chevron" size={15} /></span>
+                  </button>
                   <nav className="hub-tabs">
                     <button className={barTab === 'req' ? 'on' : ''} onClick={() => setBarTab('req')}><Icon name="box" size={16} />1. เบิกของบาร์</button>
                     <button className={barTab === 'check' ? 'on' : ''} onClick={() => setBarTab('check')}><Icon name="clipboard" size={16} />2. เช็คสต็อก</button>
@@ -126,10 +141,66 @@ export default function App() {
               </>
             )
           ) : (
-            <div className="fill"><SupervisorHub /></div>
+            <div className="fill"><SupervisorHub tab={supTab} onTab={setSupTab} /></div>
           )}
         </main>
       </div>
+
+      {/* ===== มือถือ: เมนูล่าง ===== */}
+      <nav className="m-nav m-only no-print" aria-label="เมนูหลัก">
+        {view === 'work' ? (
+          <>
+            <button className={barTab === 'req' ? 'on' : ''} onClick={() => setBarTab('req')}><Icon name="box" size={23} /><span>เบิกของ</span></button>
+            <button className={barTab === 'check' ? 'on' : ''} onClick={() => setBarTab('check')}><Icon name="clipboard" size={23} /><span>เช็คสต็อก</span></button>
+            <button onClick={() => setSheet('bar')}><Icon name="pin" size={23} /><span>บาร์</span></button>
+            {canSup && <button onClick={() => setMode('sup')}><Icon name="chart" size={23} /><span>ผู้ดูแล</span></button>}
+          </>
+        ) : (
+          <>
+            {HUB_TABS.filter((t) => !t.adminOnly).map((t) => (
+              <button key={t.id} className={supTab === t.id ? 'on' : ''} onClick={() => setSupTab(t.id)}><Icon name={t.icon} size={23} /><span>{t.short}</span></button>
+            ))}
+            {canWork && <button onClick={() => setMode('work')}><Icon name="clipboard" size={23} /><span>งานบาร์</span></button>}
+          </>
+        )}
+      </nav>
+
+      {/* ===== แผงเลือกบาร์ ===== */}
+      <Sheet open={sheet === 'bar'} title="เลือกบาร์ที่ปฏิบัติงาน" onClose={() => setSheet(null)}>
+        <div className="bs-grid">
+          {bars.map((b) => {
+            const s = status[b.id] || { req: 0, chk: 0 }
+            return (
+              <button key={b.id} className={'bs-item' + (b.id === barId ? ' on' : '')} onClick={() => { chooseBar(b.id); setSheet(null) }}>
+                <span className="bs-code">{b.code}</span>
+                <span className="bs-name">{b.name}</span>
+                <span className="bs-tags">
+                  <i className={s.req ? 'on' : ''}>{s.req ? `เบิก ${s.req}` : 'ยังไม่เบิก'}</i>
+                  {s.chk > 0 && <i className="on chk">เช็คแล้ว</i>}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </Sheet>
+
+      {/* ===== แผงบัญชี ===== */}
+      <Sheet open={sheet === 'account'} title="บัญชีของฉัน" onClose={() => setSheet(null)}>
+        <div className="acc-card">
+          <div className="avatar big">{firstLetter(profile.full_name)}</div>
+          <div><b>{profile.full_name}</b><span>{ROLE_LABEL[profile.role]} · @{profile.username}</span></div>
+        </div>
+        <div className="acc-list">
+          {canWork && canSup && (
+            <button onClick={() => { setMode(view === 'work' ? 'sup' : 'work'); setSheet(null) }}>
+              <Icon name={view === 'work' ? 'chart' : 'clipboard'} size={20} />{view === 'work' ? 'ไปส่วนของผู้ดูแล' : 'ไปงานบาร์'}
+            </button>
+          )}
+          {isAdmin && <button onClick={goUsers}><Icon name="users" size={20} />ผู้ใช้งาน / สำรองข้อมูล</button>}
+          <button onClick={() => { setSheet(null); changePassword() }}><Icon name="key" size={20} />เปลี่ยนรหัสผ่าน</button>
+          <button className="danger" onClick={() => { setSheet(null); signOut() }}><Icon name="logout" size={20} />ออกจากระบบ</button>
+        </div>
+      </Sheet>
       <ToastHost />
     </div>
   )

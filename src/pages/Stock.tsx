@@ -116,7 +116,7 @@ export default function Stock({ editable }: { editable: boolean }) {
       </div>
       <Chips value={cat} onChange={setCat} options={cats} />
       <div className="panel"><div className="table-wrap">
-        <table>
+        <table className="rtable">
           <thead><tr><th>รหัส</th><th>หมวด</th><th>รายการ</th><th>หน่วย</th><th className="r">สต็อกคลัง</th>
             {editable && <><th className="r">รับเข้า (+)</th><th className="r">ตัดออก (−)</th><th className="r">ตั้งยอดเป็น</th></>}
             <th className="r">ต้นทุน</th><th className="r">ราคาขาย</th><th className="r">มูลค่า (ขาย)</th><th /></tr></thead>
@@ -124,16 +124,16 @@ export default function Stock({ editable }: { editable: boolean }) {
             {list.length === 0 && <tr><td colSpan={12} className="empty">ไม่พบสินค้า</td></tr>}
             {list.slice((Math.min(page, Math.max(1, Math.ceil(list.length / size))) - 1) * size, Math.min(page, Math.max(1, Math.ceil(list.length / size))) * size).map((it) => (
               <tr key={it.code} className={it.soh < 10 ? 'flag' : ''}>
-                <td className="mono">{it.code}</td><td>{it.grp}</td><td><b>{it.name}</b></td><td>{it.unit}</td>
-                <td className="r mono"><b className={it.soh <= 0 ? 'neg-t' : ''}>{it.soh}</b></td>
+                <td className="mono c-code" data-label="รหัส">{it.code}</td><td data-label="หมวด">{it.grp}</td><td className="c-name"><b>{it.name}</b></td><td data-label="หน่วย">{it.unit}</td>
+                <td className="r mono c-soh" data-label="สต็อกคลัง"><b className={it.soh <= 0 ? 'neg-t' : ''}>{it.soh}</b></td>
                 {editable && <>
-                  <td className="r"><input className="num-cell ok-b" type="number" step="any" min="0" placeholder="+รับ" onKeyDown={(e) => e.key === 'Enter' && commit(e.currentTarget, (n) => move(it, 'receive', n))} onBlur={(e) => commit(e.currentTarget, (n) => move(it, 'receive', n))} /></td>
-                  <td className="r"><input className="num-cell err-b" type="number" step="any" min="0" placeholder="−ตัด" onKeyDown={(e) => e.key === 'Enter' && commit(e.currentTarget, (n) => move(it, 'writeoff', -n))} onBlur={(e) => commit(e.currentTarget, (n) => move(it, 'writeoff', -n))} /></td>
-                  <td className="r"><input className="num-cell" type="number" step="any" min="0" placeholder={String(it.soh)} onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget.blur())} onBlur={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v !== '' && round2(+v) !== it.soh) move(it, 'adjust', round2(+v - it.soh), 'ปรับยอดตรงๆ') }} /></td>
+                  <td className="r" data-label="รับเข้า (+)"><input className="num-cell ok-b" type="number" step="any" min="0" placeholder="+รับ" onKeyDown={(e) => e.key === 'Enter' && commit(e.currentTarget, (n) => move(it, 'receive', n))} onBlur={(e) => commit(e.currentTarget, (n) => move(it, 'receive', n))} /></td>
+                  <td className="r" data-label="ตัดออก (−)"><input className="num-cell err-b" type="number" step="any" min="0" placeholder="−ตัด" onKeyDown={(e) => e.key === 'Enter' && commit(e.currentTarget, (n) => move(it, 'writeoff', -n))} onBlur={(e) => commit(e.currentTarget, (n) => move(it, 'writeoff', -n))} /></td>
+                  <td className="r" data-label="ตั้งยอดเป็น"><input className="num-cell" type="number" step="any" min="0" placeholder={String(it.soh)} onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget.blur())} onBlur={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v !== '' && round2(+v) !== it.soh) move(it, 'adjust', round2(+v - it.soh), 'ปรับยอดตรงๆ') }} /></td>
                 </>}
-                <td className="r">{pcell(it, 'cost')}</td><td className="r">{pcell(it, 'price')}</td>
-                <td className="r mono">{money(it.soh * it.price)}</td>
-                <td className="nowrap">{price[it.code] && <button className="btn btn-primary btn-sm" onClick={() => savePrice(it.code)}>บันทึกราคา</button>} <button className="icon-btn" title="ประวัติ" onClick={() => setHist(it)}><Icon name="clock" size={16} /></button></td>
+                <td className="r" data-label="ต้นทุน">{pcell(it, 'cost')}</td><td className="r" data-label="ราคาขาย">{pcell(it, 'price')}</td>
+                <td className="r mono" data-label="มูลค่า (ขาย)">{money(it.soh * it.price)}</td>
+                <td className="nowrap c-act">{price[it.code] && <button className="btn btn-primary btn-sm" onClick={() => savePrice(it.code)}>บันทึกราคา</button>} <button className="icon-btn" title="ประวัติ" onClick={() => setHist(it)}><Icon name="clock" size={16} /></button></td>
               </tr>
             ))}
           </tbody>
