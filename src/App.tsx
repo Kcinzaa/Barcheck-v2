@@ -114,10 +114,24 @@ export default function App() {
         <main className="app-main">
           {view === 'work' ? (
             !barId ? (
-              <div className="empty-box">
-                เลือกบาร์ที่ปฏิบัติงานก่อน
-                <button className="btn btn-primary m-only" style={{ marginTop: 12 }} onClick={() => setSheet('bar')}><Icon name="pin" size={16} /> เลือกบาร์</button>
-              </div>
+              <section className="pick-first">
+                <div className="pick-first-head"><span className="chip-ico"><Icon name="pin" size={18} /></span><div><h2>เลือกบาร์ที่ปฏิบัติงาน</h2><p>แตะบาร์ที่คุณประจำอยู่เพื่อเริ่มงาน</p></div></div>
+                <div className="bs-grid">
+                  {bars.map((b) => {
+                    const s = status[b.id] || { req: 0, chk: 0 }
+                    return (
+                      <button key={b.id} className="bs-item" onClick={() => chooseBar(b.id)}>
+                        <span className="bs-code">{b.code}</span>
+                        <span className="bs-name">{b.name}</span>
+                        <span className="bs-tags">
+                          <i className={s.req ? 'on' : ''}>{s.req ? `เบิก ${s.req}` : 'ยังไม่เบิก'}</i>
+                          {s.chk > 0 && <i className="on chk">เช็คแล้ว</i>}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </section>
             ) : (
               <>
                 <div className="work-bar no-print">

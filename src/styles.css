@@ -663,3 +663,11 @@ body.no-scroll { overflow: hidden; }
   .app-main { max-width: 760px; margin: 0 auto; }
   .m-actionbar { max-width: 760px; left: 50%; right: auto; width: 100%; transform: translateX(-50%); }
 }
+
+/* หน้าแรกเมื่อยังไม่ได้เลือกบาร์: แสดงบาร์ทั้ง 12 ให้แตะเลือกได้ทันที */
+.pick-first { background: var(--surface); border: 1px solid var(--border-s); border-radius: 18px; padding: 18px; box-shadow: var(--shadow); max-width: 760px; margin: 0 auto; }
+.pick-first-head { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; } .pick-first-head h2 { font-size: 19px; } .pick-first-head p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+.pick-first .bs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.pick-first .bs-item { text-align: left; border: 1.5px solid var(--border-s); background: var(--soft); border-radius: 14px; padding: 12px; min-height: 88px; display: flex; flex-direction: column; gap: 2px; color: var(--text); cursor: pointer; }
+.pick-first .bs-item:hover { border-color: var(--primary); background: var(--surface); }
+@media (max-width: 900px) { .pick-first { padding: 14px; border-radius: 16px; } .pick-first .bs-grid { grid-template-columns: 1fr 1fr; } }
