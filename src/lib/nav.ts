@@ -1,0 +1,44 @@
+import type { IconName } from '../components/Icon'
+import type { Role } from '../types'
+
+export type PageId = 'req' | 'check' | 'report' | 'overview' | 'compare' | 'stock' | 'print' | 'users'
+export type NavGroup = 'work' | 'sup' | 'sys'
+
+export interface NavPage {
+  id: PageId
+  label: string
+  /** ชื่อสั้นสำหรับเมนูล่างบนมือถือ */
+  short: string
+  /** คำอธิบายใต้หัวข้อหน้า (เว้นว่างถ้าหน้านั้นมีคำอธิบายของตัวเอง) */
+  sub: string
+  icon: IconName
+  group: NavGroup
+  roles: Role[]
+  /** หน้าที่ต้องเลือกบาร์ก่อน — เลือกจากในหน้าเอง */
+  needsBar?: boolean
+}
+
+export const GROUP_LABEL: Record<NavGroup, string> = { work: 'งานประจำบาร์', sup: 'ผู้ดูแล', sys: 'ระบบ' }
+
+/** เมนูทั้งหมดของระบบ เรียงตามลำดับที่แสดงในแถบเมนูด้านซ้าย */
+export const PAGES: NavPage[] = [
+  { id: 'req', label: 'เบิกของบาร์', short: 'เบิกของ', sub: 'เลือกสินค้าจากคลังเข้าบาร์ แล้วส่งใบเบิก', icon: 'box', group: 'work', roles: ['staff', 'admin'], needsBar: true },
+  { id: 'check', label: 'เช็คสต็อก', short: 'เช็คสต็อก', sub: 'นับของจริงเทียบกับยอดในระบบ แล้วส่งผลประจำวัน', icon: 'clipboard', group: 'work', roles: ['staff', 'admin'], needsBar: true },
+  { id: 'report', label: 'BAR REPORT', short: 'Bar Report', sub: 'รายงานบาร์ประจำวันตามแบบฟอร์มกระดาษ พิมพ์ได้', icon: 'file', group: 'work', roles: ['staff', 'supervisor', 'admin'], needsBar: true },
+  { id: 'overview', label: 'ภาพรวมและสรุปยอดขาย', short: 'ภาพรวม', sub: '', icon: 'chart', group: 'sup', roles: ['supervisor', 'admin'] },
+  { id: 'compare', label: 'เปรียบเทียบยอดเบิก', short: 'เปรียบเทียบ', sub: '', icon: 'compare', group: 'sup', roles: ['supervisor', 'admin'] },
+  { id: 'stock', label: 'คลังสินค้า', short: 'คลัง', sub: '', icon: 'warehouse', group: 'sup', roles: ['supervisor', 'admin'] },
+  { id: 'print', label: 'พิมพ์เอกสาร', short: 'พิมพ์', sub: '', icon: 'printer', group: 'sup', roles: ['supervisor', 'admin'] },
+  { id: 'users', label: 'ผู้ใช้งาน / สำรองข้อมูล', short: 'ผู้ใช้', sub: '', icon: 'users', group: 'sys', roles: ['admin'] },
+]
+
+/** เมนูล่างบนมือถือ: ปุ่มหลักของแต่ละบทบาท (ที่เหลืออยู่ใน "เพิ่มเติม") */
+export const MOBILE_PRIMARY: Record<Role, PageId[]> = {
+  staff: ['req', 'check', 'report'],
+  supervisor: ['overview', 'compare', 'stock', 'report'],
+  admin: ['req', 'check', 'report', 'overview'],
+}
+
+export const DEFAULT_PAGE: Record<Role, PageId> = { staff: 'req', supervisor: 'overview', admin: 'req' }
+
+export const pagesFor = (role: Role | undefined) => (role ? PAGES.filter((p) => p.roles.includes(role)) : [])

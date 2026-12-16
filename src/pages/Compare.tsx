@@ -7,9 +7,8 @@ import { exportXlsx, fileName } from '../lib/excel'
 import { round2, shiftDate, todayBkk } from '../lib/util'
 
 /** เปรียบเทียบยอดเบิก: หมวดหมู่ × บาร์ และ สินค้า × บาร์ (รายวัน/รายเดือน) */
-export default function Compare() {
+export default function Compare({ date }: { date: string }) {
   const { bars, items } = useApp()
-  const [date, setDate] = useState(todayBkk())
   const [period, setPeriod] = useState<Period>('day')
   const [cat, setCat] = useState('ALL')
   const [moved, setMoved] = useState(true)
@@ -61,11 +60,6 @@ export default function Compare() {
         <div><h1>เปรียบเทียบยอดเบิก</h1><p className="sub">เทียบยอดเบิกของแต่ละบาร์ แยกตามหมวดหมู่และสินค้า {loading && '· กำลังโหลด...'}</p></div>
         <div className="row">
           <Segmented value={period} onChange={setPeriod} options={[{ id: 'day', label: 'รายวัน' }, { id: 'month', label: 'รายเดือน' }]} />
-          <div className="date-nav">
-            <button onClick={() => setDate(shiftDate(date, period === 'day' ? -1 : -30))}>‹</button>
-            <input type="date" value={date} max={todayBkk()} onChange={(e) => e.target.value && setDate(e.target.value)} />
-            <button onClick={() => setDate(shiftDate(date, period === 'day' ? 1 : 30))} disabled={date >= todayBkk()}>›</button>
-          </div>
           <button className="btn btn-ghost" onClick={exportExcel}><Icon name="download" size={15} /> Excel</button>
         </div>
       </div>

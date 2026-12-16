@@ -9,9 +9,8 @@ import { exportXlsx, fileName } from '../lib/excel'
 import { printSection, fmtQty, metrics, money, round2, shiftDate, thaiDate, todayBkk } from '../lib/util'
 import type { Barcheck, Requisition } from '../types'
 
-export default function Supervisor() {
+export default function Supervisor({ date, setDate }: { date: string; setDate: (d: string) => void }) {
   const { bars, items } = useApp()
-  const [date, setDate] = useState(todayBkk())
   const [period, setPeriod] = useState<Period>('day')
   const { reqs, checks, loading } = usePeriodData(date, period)
   const [week, setWeek] = useState<Barcheck[]>([])
@@ -113,12 +112,6 @@ export default function Supervisor() {
         <div><h1>ภาพรวมรายวัน</h1><p className="sub">{period === 'day' ? thaiDate(date) : `ทั้งเดือน ${rangeOf(date, 'month')[0].slice(0, 7)}`}{loading && ' · กำลังโหลด...'}</p></div>
         <div className="row">
           <Segmented value={period} onChange={setPeriod} options={[{ id: 'day', label: 'รายวัน' }, { id: 'month', label: 'รายเดือน' }]} />
-          <div className="date-nav">
-            <button onClick={() => setDate(shiftDate(date, -1))} aria-label="วันก่อนหน้า"><Icon name="left" size={16} /></button>
-            <input type="date" value={date} max={todayBkk()} onChange={(e) => e.target.value && setDate(e.target.value)} />
-            <button onClick={() => setDate(shiftDate(date, 1))} disabled={date >= todayBkk()} aria-label="วันถัดไป"><Icon name="right" size={16} /></button>
-          </div>
-          <button className="btn btn-ghost" onClick={() => setDate(todayBkk())}>วันนี้</button>
           <button className="btn btn-ghost" onClick={exportExcel}><Icon name="download" size={15} /> Excel</button>
           <button className="btn btn-ghost" onClick={() => printSection('sup')}><Icon name="printer" size={15} /> พิมพ์</button>
         </div>

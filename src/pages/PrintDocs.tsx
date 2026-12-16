@@ -9,9 +9,8 @@ import { printSection, fmtQty, metrics, money, round2, thaiDate, todayBkk } from
 import type { Barcheck, Requisition } from '../types'
 
 /** พิมพ์ใบเบิก / ใบสรุปเช็คสต็อก ต่อบาร์ ต่อวัน */
-export default function PrintDocs() {
+export default function PrintDocs({ date }: { date: string }) {
   const { bars, items } = useApp()
-  const [date, setDate] = useState(todayBkk())
   const [barId, setBarId] = useState(() => { try { return localStorage.getItem('bc_bar') || bars[0]?.id || '' } catch { return bars[0]?.id || '' } })
   const [doc, setDoc] = useState<'req' | 'check'>('req')
   const [reqs, setReqs] = useState<Requisition[]>([])
@@ -45,7 +44,6 @@ export default function PrintDocs() {
       <div className="print-bar no-print">
         <div className="row">
           <BarSelect bars={bars} value={barId} onChange={setBarId} />
-          <input className="input" type="date" style={{ width: 'auto' }} value={date} onChange={(e) => setDate(e.target.value)} />
           <Segmented value={doc} onChange={setDoc} options={[{ id: 'req', label: 'ใบเบิก' }, { id: 'check', label: 'สรุปเช็คสต็อก' }]} />
           {doc === 'req' && batches.length > 1 && <Select value={bi} onChange={setBi} minWidth={230} options={batches.map((b, i) => ({ value: i, label: b[0].doc_no, sub: `${b.length} รายการ${b[0].approver ? ' · อนุมัติ ' + b[0].approver : ''}` }))} />}
           <button className="btn btn-primary" onClick={() => printSection('sup')}><Icon name="printer" size={15} /> พิมพ์</button>

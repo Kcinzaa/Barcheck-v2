@@ -12,9 +12,8 @@ interface Entry { spoil: string; sale: string; physBtl: string; physOz: string }
 const blank: Entry = { spoil: '', sale: '', physBtl: '', physOz: '' }
 const n = (s: string) => parseFloat(s) || 0
 
-export default function StaffBarcheck({ barId }: { barId: string }) {
+export default function StaffBarcheck({ barId, date, canWrite }: { barId: string; date: string; canWrite: boolean }) {
   const { items } = useApp()
-  const date = todayBkk()
   const [prevClose, setPrevClose] = useState<Map<string, number>>(new Map())
   const [reqToday, setReqToday] = useState<Map<string, number>>(new Map())
   const [done, setDone] = useState<Map<string, Barcheck>>(new Map())
@@ -100,6 +99,8 @@ export default function StaffBarcheck({ barId }: { barId: string }) {
 
   return (
     <>
+      {!canWrite && <div className="date-lock">ดูย้อนหลังวันที่ {date} — พนักงานส่งผลเช็คได้เฉพาะวันนี้ (แอดมินบันทึกย้อนหลังได้)</div>}
+      {canWrite && date !== todayBkk() && <div className="date-lock warn">กำลังบันทึกผลเช็คย้อนหลังของวันที่ {date}</div>}
       <div className="page-head">
         <div><h1>เช็คสต็อก</h1><p className="sub hide-m">ยอดเปิดมาจากยอดปิดเมื่อวาน · เบิกเข้าอัตโนมัติจากใบเบิกวันนี้</p></div>
         <Segmented value={filter} onChange={setFilter} options={[{ id: 'todo', label: `ต้องนับ (${pending.length})` }, { id: 'done', label: `ส่งแล้ว (${done.size})` }, { id: 'all', label: 'ทั้งหมด' }]} />
@@ -172,7 +173,7 @@ export default function StaffBarcheck({ barId }: { barId: string }) {
       {pending.length > 0 && (
         <div className="cart-bar">
           <div><b>{counted}/{pending.length}</b><span className="muted"> นับแล้ว</span></div>
-          <button className="btn btn-primary" onClick={() => setReview(true)}>ตรวจสอบและส่งผลเช็ค →</button>
+          <button className="btn btn-primary" disabled={!canWrite} onClick={() => setReview(true)}>ตรวจสอบและส่งผลเช็ค →</button>
         </div>
       )}
 

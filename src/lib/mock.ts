@@ -53,7 +53,17 @@ class Query implements PromiseLike<any> {
   private body: any
   private one = false
   constructor(private t: string) {}
-  upsert(rows: Row[]) {
+  upsert(rows: Row[], opts?: { onConflict?: string }) {
+    if (this.t === 'bar_reports') {
+      const u = me(); const t = (db.tables.bar_reports ||= [])
+      if (!u || u.role === 'supervisor') return Promise.resolve(err('new row violates row-level security policy'))
+      for (const r of rows) {
+        if (u.role !== 'admin' && r.report_date !== today()) return Promise.resolve(err('new row violates row-level security policy'))
+        const i = t.findIndex((x) => x.report_date === r.report_date && x.bar_id === r.bar_id)
+        if (i >= 0) Object.assign(t[i], r); else t.push({ id: uid(), created_at: new Date().toISOString(), ...r })
+      }
+      void opts; save(); return Promise.resolve({ data: rows, error: null })
+    }
     if (me()?.role !== 'admin') return Promise.resolve(err('permission denied'))
     rows.forEach((r) => { const t = db.tables[this.t]; const i = t.findIndex((x) => x.code === r.code); if (i >= 0) Object.assign(t[i], r); else t.push({ active: true, ...r }) })
     save(); return Promise.resolve({ data: rows, error: null })
@@ -107,7 +117,7 @@ class Query implements PromiseLike<any> {
 
   private run(): any {
     const deny = this.allowed(); if (deny) return err(deny)
-    const tbl = db.tables[this.t]
+    const tbl = (db.tables[this.t] ||= [])
     const match = (r: Row) => this.visible(r) && this.filters.every((f) => f(r))
     if (this.op === 'select') {
       let rows = tbl.filter(match)

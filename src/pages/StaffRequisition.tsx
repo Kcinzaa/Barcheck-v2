@@ -8,9 +8,8 @@ import { supabase } from '../lib/supabase'
 import { round2, todayBkk } from '../lib/util'
 import type { Item, Requisition } from '../types'
 
-export default function StaffRequisition({ barId }: { barId: string }) {
+export default function StaffRequisition({ barId, date, canWrite }: { barId: string; date: string; canWrite: boolean }) {
   const { items, bars, profile, reloadItems } = useApp()
-  const date = todayBkk()
   const bar = bars.find((b) => b.id === barId)
   const [draft, setDraft] = useState<Record<string, number>>({})
   const [saved, setSaved] = useState<Requisition[]>([])
@@ -62,6 +61,8 @@ export default function StaffRequisition({ barId }: { barId: string }) {
   let n = 0
   return (
     <>
+      {!canWrite && <div className="date-lock">ดูย้อนหลังวันที่ {date} — พนักงานบันทึกใบเบิกได้เฉพาะวันนี้ (แอดมินบันทึกย้อนหลังได้)</div>}
+      {canWrite && date !== todayBkk() && <div className="date-lock warn">กำลังบันทึกใบเบิกย้อนหลังของวันที่ {date}</div>}
       <div className="req-grid">
         <section className="req-left">
       <div className="doc-head d-only">
@@ -69,7 +70,7 @@ export default function StaffRequisition({ barId }: { barId: string }) {
         <div className="row d-only">
           <button className="btn btn-soft" onClick={() => setPicking(true)}><Icon name="plus" size={16} /> เลือกสินค้า</button>
           {lines.length > 0 && <button className="btn btn-ghost" onClick={() => setDraft({})}>ล้างรายการ</button>}
-          <button className="btn btn-primary" disabled={!lines.length} onClick={() => setConfirm(true)}>ยืนยันการเบิก</button>
+          <button className="btn btn-primary" disabled={!lines.length || !canWrite} onClick={() => setConfirm(true)}>ยืนยันการเบิก</button>
         </div>
       </div>
 
@@ -162,7 +163,7 @@ export default function StaffRequisition({ barId }: { barId: string }) {
       <div className="m-only m-actionbar no-print">
         <button className="btn btn-soft" onClick={() => setPicking(true)}><Icon name="plus" size={18} /> เลือกสินค้า</button>
         {lines.length > 0 && <button className="btn btn-ghost m-clear" onClick={() => setDraft({})} aria-label="ล้างรายการ">ล้าง</button>}
-        <button className="btn btn-primary" disabled={!lines.length} onClick={() => setConfirm(true)}>ยืนยันการเบิก{lines.length ? ' (' + lines.length + ')' : ''}</button>
+        <button className="btn btn-primary" disabled={!lines.length || !canWrite} onClick={() => setConfirm(true)}>ยืนยันการเบิก{lines.length ? ' (' + lines.length + ')' : ''}</button>
       </div>
 
       {picking && <ItemPickModal title="เลือกสินค้าที่ต้องการเบิก" items={items} selected={draft} onSet={set} onClose={() => setPicking(false)} />}
