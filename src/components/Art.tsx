@@ -30,20 +30,24 @@ function Cloud({ x, y, s = 1, o = 0.85 }: { x: number; y: number; s?: number; o?
   )
 }
 
-/** แถบบน: ท้องฟ้า เมฆ และต้นมะพร้าว */
+/** แถบบน: ท้องฟ้า เมฆ และต้นมะพร้าว (ต้นมะพร้าวอยู่ตำแหน่งคงที่ถัดจากโลโก้) */
 export function SkyArt() {
   return (
-    <svg className="sky-art" viewBox="0 0 1200 96" preserveAspectRatio="xMinYMid slice" aria-hidden>
-      <defs>
-        <linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#bfe3f6" /><stop offset="1" stopColor="#e9f5fc" /></linearGradient>
-        <linearGradient id="seag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#8fd3e6" stopOpacity=".55" /><stop offset="1" stopColor="#c9ecf5" stopOpacity="0" /></linearGradient>
-      </defs>
-      <rect width="1200" height="96" fill="url(#skyg)" />
-      <rect y="74" width="1200" height="22" fill="url(#seag)" />
-      <Cloud x={150} y={30} s={1.1} /><Cloud x={420} y={18} s={0.8} o={0.7} /><Cloud x={840} y={26} s={1.2} /><Cloud x={1050} y={14} s={0.7} o={0.7} />
-      <Palm x={500} y={112} h={104} lean={-16} scale={1} />
-      <Palm x={552} y={112} h={78} lean={14} scale={0.8} flip />
-    </svg>
+    <>
+      <svg className="sky-art" viewBox="0 0 1200 96" preserveAspectRatio="xMinYMid slice" aria-hidden>
+        <defs>
+          <linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#bfe3f6" /><stop offset="1" stopColor="#e9f5fc" /></linearGradient>
+          <linearGradient id="seag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#8fd3e6" stopOpacity=".55" /><stop offset="1" stopColor="#c9ecf5" stopOpacity="0" /></linearGradient>
+        </defs>
+        <rect width="1200" height="96" fill="url(#skyg)" />
+        <rect y="74" width="1200" height="22" fill="url(#seag)" />
+        <Cloud x={150} y={30} s={1.1} /><Cloud x={760} y={18} s={0.8} o={0.7} /><Cloud x={900} y={26} s={1.2} /><Cloud x={1100} y={14} s={0.7} o={0.7} />
+      </svg>
+      <svg className="sky-palm" viewBox="0 0 130 100" aria-hidden>
+        <Palm x={42} y={112} h={104} lean={-16} scale={1} />
+        <Palm x={96} y={112} h={78} lean={14} scale={0.8} flip />
+      </svg>
+    </>
   )
 }
 
