@@ -43,9 +43,9 @@ export function SkyArt() {
         <rect y="74" width="1200" height="22" fill="url(#seag)" />
         <Cloud x={150} y={30} s={1.1} /><Cloud x={760} y={18} s={0.8} o={0.7} /><Cloud x={900} y={26} s={1.2} /><Cloud x={1100} y={14} s={0.7} o={0.7} />
       </svg>
-      <svg className="sky-palm" viewBox="0 0 220 96" preserveAspectRatio="xMidYMin meet" aria-hidden>
-        <Palm x={74} y={142} h={112} lean={-18} scale={1.2} />
-        <Palm x={156} y={134} h={84} lean={14} scale={0.92} flip />
+      <svg className="sky-palm" viewBox="0 0 130 100" aria-hidden>
+        <Palm x={42} y={112} h={104} lean={-16} scale={1} />
+        <Palm x={96} y={112} h={78} lean={14} scale={0.8} flip />
       </svg>
     </>
   )

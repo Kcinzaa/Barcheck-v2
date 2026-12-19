@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Icon, { type IconName } from '../components/Icon'
 import DetailModal from '../components/DetailModal'
 import DatePicker from '../components/DatePicker'
@@ -262,7 +262,7 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
                 <b className="dx-bar-name">{p.bar.name}</b>
                 <div className="dx-bar-bot">
                   <span className={'dx-bar-st ' + p.status}>{p.status === 'ok' ? <Icon name="check" size={11} /> : p.status === 'var' ? <Icon name="alert" size={11} /> : <i className="dot" />}{p.status === 'ok' ? 'ปกติ' : p.status === 'var' ? `ต่าง ${p.varCount}` : 'ยังไม่เช็ค'}</span>
-                  <span className="dx-bar-sales">{p.sales ? <>฿{money(p.sales)}</> : <span className="muted">฿0.00</span>}<Icon name="right" size={12} /></span>
+                  <span className="dx-bar-sales">{p.sales ? <>฿{money(p.sales)}</> : <span className="muted">฿0.00</span>}</span>
                 </div>
                 {p.pending > 0 && <span className="dx-bar-book" title="Book ค้างเซ็นรับ"><Icon name="clock" size={11} />Book {p.pending}</span>}
               </div>
@@ -481,16 +481,7 @@ function Bars({ rows, max, wide }: { rows: { k: string; l: string; v: number; no
 
 /** เส้น 2 ชุด (หน่วยเดียวกัน ฿) · เลื่อนเมาส์ดูค่ารายวัน · กดเพื่อเปลี่ยนวันที่ที่ดู */
 function TrendChart({ data, current, onPick }: { data: { d: string; sales: number; req: number }[]; current: string; onPick: (d: string) => void }) {
-  const box = useRef<HTMLDivElement>(null)
-  const [W, setW] = useState(760)
-  const k = typeof document === 'undefined' ? 1 : parseFloat(getComputedStyle(document.documentElement).fontSize) / 16
-  const H = Math.round(230 * k), L = Math.round(46 * k), R = Math.round(14 * k), T = Math.round(12 * k), B = Math.round(28 * k)
-  useEffect(() => {
-    const el = box.current; if (!el) return
-    const ro = new ResizeObserver(() => setW(Math.max(280, Math.round(el.clientWidth))))
-    ro.observe(el); setW(Math.max(280, Math.round(el.clientWidth)))
-    return () => ro.disconnect()
-  }, [])
+  const W = 760, H = 236, L = 46, R = 14, T = 12, B = 26
   const [hi, setHi] = useState<number | null>(null)
   const maxV = Math.max(1, ...data.flatMap((d) => [d.sales, d.req]))
   const step = (() => { const raw = maxV / 4; const p = Math.pow(10, Math.floor(Math.log10(raw))); const f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p })()
@@ -506,20 +497,19 @@ function TrendChart({ data, current, onPick }: { data: { d: string; sales: numbe
   const h = hi === null ? null : data[hi]
   const ci = data.findIndex((d) => d.d === current)
   return (
-    <div className="dash-trend" ref={box}>
+    <div className="dash-trend">
       {!any && <div className="dash-trend-empty">ยังไม่มีข้อมูลใน 14 วันนี้</div>}
-      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label="แนวโน้มยอดขายและมูลค่าใบเบิก 14 วัน" onMouseMove={(e) => setHi(idxAt(e))} onMouseLeave={() => setHi(null)} onClick={(e) => onPick(data[idxAt(e)].d)} style={{ cursor: 'pointer' }}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="แนวโน้มยอดขายและมูลค่าใบเบิก 14 วัน" onMouseMove={(e) => setHi(idxAt(e))} onMouseLeave={() => setHi(null)} onClick={(e) => onPick(data[idxAt(e)].d)} style={{ cursor: 'pointer' }}>
         <defs><linearGradient id="dxArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#0891a8" stopOpacity=".22" /><stop offset="1" stopColor="#0891a8" stopOpacity="0" /></linearGradient></defs>
         {[0, 1, 2, 3, 4].map((i) => (
-          <g key={i}><line x1={L} x2={W - R} y1={y(step * i)} y2={y(step * i)} className="g" /><text x={L - 8 * k} y={y(step * i) + 4 * k} textAnchor="end" className="t" style={{ fontSize: 11.5 * k }}>{step * i >= 1000 ? Math.round((step * i) / 1000) + 'k' : step * i}</text></g>
+          <g key={i}><line x1={L} x2={W - R} y1={y(step * i)} y2={y(step * i)} className="g" /><text x={L - 8} y={y(step * i) + 4} textAnchor="end" className="t">{step * i >= 1000 ? Math.round((step * i) / 1000) + 'k' : step * i}</text></g>
         ))}
-        {data.map((d, i) => (i % 2 === 1 || i === data.length - 1) && <text key={d.d} x={x(i)} y={H - 7 * k} textAnchor="middle" className={'t' + (d.d === current ? ' cur' : '')} style={{ fontSize: 11.5 * k }}>{d.d.slice(8)}/{d.d.slice(5, 7)}</text>)}
+        {data.map((d, i) => (i % 2 === 1 || i === data.length - 1) && <text key={d.d} x={x(i)} y={H - 7} textAnchor="middle" className={'t' + (d.d === current ? ' cur' : '')}>{d.d.slice(8)}/{d.d.slice(5, 7)}</text>)}
         {ci >= 0 && <line x1={x(ci)} x2={x(ci)} y1={T} y2={H - B} className="curline" />}
         <path d={`${path('sales')} L${x(data.length - 1)},${y(0)} L${x(0)},${y(0)} Z`} fill="url(#dxArea)" />
-        <path d={path('req')} className="ln s2" style={{ strokeWidth: 2 * k }} /><path d={path('sales')} className="ln s1" style={{ strokeWidth: 2.4 * k }} />
-        {data.map((d, i) => <circle key={d.d} cx={x(i)} cy={y(d.sales)} r={3.2 * k} className="pt s1" />)}
+        <path d={path('req')} className="ln s2" /><path d={path('sales')} className="ln s1" />
         {h && hi !== null && <line x1={x(hi)} x2={x(hi)} y1={T} y2={H - B} className="cross" />}
-        {h && hi !== null && <><circle cx={x(hi)} cy={y(h.req)} r={4.5 * k} className="dot s2" /><circle cx={x(hi)} cy={y(h.sales)} r={4.5 * k} className="dot s1" /></>}
+        {h && hi !== null && <><circle cx={x(hi)} cy={y(h.req)} r="4.5" className="dot s2" /><circle cx={x(hi)} cy={y(h.sales)} r="4.5" className="dot s1" /></>}
       </svg>
       {h && hi !== null && (
         <div className="dash-tip" style={{ left: `${(x(hi) / W) * 100}%` }}>
