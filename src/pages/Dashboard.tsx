@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Icon, { type IconName } from '../components/Icon'
 import DetailModal from '../components/DetailModal'
+import Select from '../components/Select'
 import { rangeOf } from '../lib/hooks'
 import { useApp } from '../lib/data'
 import { exportOverview } from '../lib/overviewExport'
@@ -11,6 +12,7 @@ import type { Barcheck, Requisition, TransferBook } from '../types'
 
 type Range = 'day' | 'week' | 'month'
 type Status = 'none' | 'nocheck' | 'var' | 'ok'
+type SFilter = 'all' | 'ok' | 'var' | 'todo'
 interface ReportRow { bar_id: string; report_date: string; rows: Record<string, { ob?: number | null; oo?: number | null; ds?: number | null; ti?: number | null; to?: number | null; sale?: number | null; cb?: number | null; co?: number | null }> }
 interface Movement { id: string; item_code: string; kind: 'receive' | 'writeoff' | 'adjust'; qty: number; created_at: string }
 
@@ -19,27 +21,34 @@ const dmy = (d: string) => d.split('-').reverse().join('.')
 const daysBetween = (a: string, b: string) => Math.max(0, Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000))
 const filledRow = (r: ReportRow['rows'][string]) => !!r && (r.sale != null || r.cb != null || r.co != null)
 const STATUS_LABEL: Record<Status, string> = { none: 'ยังไม่มีข้อมูล', nocheck: 'ยังไม่เช็คสต็อก', var: 'มียอดต่าง', ok: 'ปกติ' }
-/** สีตามหมวดสินค้า (ผ่าน validate_palette แล้ว) — ชิ้นที่ 6 ขึ้นไปรวมเป็น "อื่นๆ" */
-const CAT_COLORS = ['#883832', '#2a7fb8', '#e08a1e', '#2e9e82', '#8a6bc0']
+/** สีโดนัท (ผ่าน validate_palette แล้ว) — ชิ้นที่ 6 ขึ้นไปรวมเป็น "อื่นๆ" */
+const SLICE_COLORS = ['#2a7fb8', '#e08a1e', '#2e9e82', '#8a6bc0', '#883832']
 const OTHER_COLOR = '#b9ad9a'
+const pctDelta = (cur: number, prev: number) => (prev > 0 ? round2(((cur - prev) / prev) * 100) : null)
 
-/** แดชบอร์ดภาพรวมทั้งระบบ (รวมหน้าสรุปยอดขายเดิม): ยอดขาย · ใบเบิก · เช็คสต็อก · BAR REPORT · Book · คลังกลาง ของทุกบาร์ */
+/** แดชบอร์ดภาพรวมทั้งระบบ: ยอดขาย · ใบเบิก · เช็คสต็อก · BAR REPORT · Book · คลังกลาง ของทุกบาร์ */
 export default function Dashboard({ date, setDate, onOpen }: { date: string; setDate: (d: string) => void; onOpen: (page: 'report' | 'stock' | 'compare', barId?: string) => void }) {
   const { bars, items } = useApp()
   const [range, setRange] = useState<Range>('day')
+  const [sel, setSel] = useState<string>('ALL')
   const [loading, setLoading] = useState(true)
   const [reqs, setReqs] = useState<Requisition[]>([])
   const [checks, setChecks] = useState<Barcheck[]>([])
+  const [prevChecks, setPrevChecks] = useState<Barcheck[]>([])
   const [reqT, setReqT] = useState<Requisition[]>([])
   const [chkT, setChkT] = useState<Barcheck[]>([])
   const [reports, setReports] = useState<ReportRow[]>([])
   const [books, setBooks] = useState<TransferBook[]>([])
   const [moves, setMoves] = useState<Movement[]>([])
-  const [sfilter, setSfilter] = useState<'all' | Status>('all')
-  const [detail, setDetail] = useState<string | null>(null)
+  const [sfilter, setSfilter] = useState<SFilter>('all')
+  const [detail, setDetail] = useState<{ bar: string; onlyVar?: boolean } | null>(null)
+  const [donutBy, setDonutBy] = useState<'bar' | 'cat'>('bar')
+  const [rankAll, setRankAll] = useState(false)
 
   const [a, b] = useMemo<[string, string]>(() => range === 'day' ? [date, date] : range === 'week' ? [shiftDate(date, -6), date] : rangeOf(date, 'month'), [range, date])
+  const [pa, pb] = useMemo<[string, string]>(() => range === 'day' ? [shiftDate(date, -1), shiftDate(date, -1)] : range === 'week' ? [shiftDate(date, -13), shiftDate(date, -7)] : rangeOf(shiftDate(a, -1), 'month'), [range, date, a])
   const t0 = shiftDate(date, -13)
+  const prevWord = range === 'day' ? 'วันก่อน' : range === 'week' ? '7 วันก่อน' : 'เดือนก่อน'
 
   useEffect(() => {
     let live = true
@@ -52,81 +61,100 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
       supabase.from('bar_reports').select('bar_id,report_date,rows').gte('report_date', a).lte('report_date', b),
       supabase.from('transfer_books').select('*').order('book_date', { ascending: false }).limit(300),
       supabase.from('stock_movements').select('id,item_code,kind,qty,created_at').gte('created_at', a).lte('created_at', b + 'T23:59:59'),
-    ]).then(([r, c, rt, ct, rp, bk, mv]: any[]) => {
+      supabase.from('barchecks').select('*').gte('check_date', pa).lte('check_date', pb),
+    ]).then(([r, c, rt, ct, rp, bk, mv, pc]: any[]) => {
       if (!live) return
-      setReqs(r.data || []); setChecks(c.data || []); setReqT(rt.data || []); setChkT(ct.data || [])
+      setReqs(r.data || []); setChecks(c.data || []); setReqT(rt.data || []); setChkT(ct.data || []); setPrevChecks(pc.data || [])
       setReports(rp.data || []); setBooks(bk.error ? [] : bk.data || []); setMoves(mv.error ? [] : mv.data || [])
       setLoading(false)
     })
     return () => { live = false }
-  }, [a, b, t0, date])
+  }, [a, b, pa, pb, t0, date])
 
   const byCode = useMemo(() => new Map(items.map((i) => [i.code, i])), [items])
   const barName = (id: string) => bars.find((x) => x.id === id)?.name || id
+  const inSel = (id: string) => sel === 'ALL' || id === sel
 
-  /* ---------- ต่อบาร์ ---------- */
+  /* ---------- ต่อบาร์ (ทุกบาร์ ไม่ขึ้นกับตัวกรองบาร์) ---------- */
   const perBar = useMemo(() => bars.map((bar) => {
     const rs = reqs.filter((r) => r.bar_id === bar.id)
     const cs = checks.filter((c) => c.bar_id === bar.id)
     const rp = reports.filter((r) => r.bar_id === bar.id)
-    let sales = 0, profit = 0, varValue = 0, varCount = 0
-    cs.forEach((c) => { const it = byCode.get(c.item_code); if (!it) return; const m = metrics(it, c); sales += m.rev; profit += m.profit; varValue += m.varValue; if (m.variance !== 0) varCount++ })
+    let sales = 0, profit = 0, varValue = 0, varCount = 0, sold = 0
+    cs.forEach((c) => { const it = byCode.get(c.item_code); if (!it) return; const m = metrics(it, c); sales += m.rev; profit += m.profit; varValue += m.varValue; if (m.variance !== 0) varCount++; if (c.sale_qty > 0) sold++ })
     const reqValue = rs.reduce((s, r) => s + r.qty * (byCode.get(r.item_code)?.cost || 0), 0)
     const repLines = rp.reduce((s, r) => s + Object.values(r.rows || {}).filter(filledRow).length, 0)
     const pending = books.filter((k) => k.bar_id === bar.id && k.status === 'booked')
     const docs = new Set(rs.map((r) => r.batch_id)).size
-    const done = (docs ? 1 : 0) + (cs.length ? 1 : 0) + (repLines ? 1 : 0)
     const status: Status = rs.length + cs.length === 0 ? 'none' : cs.length === 0 ? 'nocheck' : varCount ? 'var' : 'ok'
-    return { bar, docs, reqLines: rs.length, reqValue: round2(reqValue), checkLines: cs.length, repLines, pending: pending.length, sales: round2(sales), profit: round2(profit), varValue: round2(varValue), varCount, done, status }
+    return { bar, docs, reqLines: rs.length, reqValue: round2(reqValue), checkLines: cs.length, sold, repLines, pending: pending.length, sales: round2(sales), profit: round2(profit), varValue: round2(varValue), varCount, status }
   }), [bars, reqs, checks, reports, books, byCode])
 
-  const tot = useMemo(() => perBar.reduce((t, p) => ({
-    sales: t.sales + p.sales, profit: t.profit + p.profit, reqValue: t.reqValue + p.reqValue, docs: t.docs + p.docs, reqLines: t.reqLines + p.reqLines,
+  const tot = useMemo(() => perBar.filter((p) => inSel(p.bar.id)).reduce((t, p) => ({
+    sales: t.sales + p.sales, profit: t.profit + p.profit, reqValue: t.reqValue + p.reqValue, docs: t.docs + p.docs, reqLines: t.reqLines + p.reqLines, sold: t.sold + p.sold,
     varValue: t.varValue + p.varValue, varCount: t.varCount + p.varCount, checkLines: t.checkLines + p.checkLines, repLines: t.repLines + p.repLines,
-    reqBars: t.reqBars + (p.docs ? 1 : 0), chkBars: t.chkBars + (p.checkLines ? 1 : 0), repBars: t.repBars + (p.repLines ? 1 : 0),
-  }), { sales: 0, profit: 0, reqValue: 0, docs: 0, reqLines: 0, varValue: 0, varCount: 0, checkLines: 0, repLines: 0, reqBars: 0, chkBars: 0, repBars: 0 }), [perBar])
-  const maxSales = Math.max(1, ...perBar.map((p) => p.sales))
-  const statusCount = useMemo(() => perBar.reduce((m, p) => ({ ...m, [p.status]: m[p.status] + 1 }), { none: 0, nocheck: 0, var: 0, ok: 0 } as Record<Status, number>), [perBar])
+    reqBars: t.reqBars + (p.docs ? 1 : 0), chkBars: t.chkBars + (p.checkLines ? 1 : 0), repBars: t.repBars + (p.repLines ? 1 : 0), salesBars: t.salesBars + (p.sales > 0 ? 1 : 0),
+  }), { sales: 0, profit: 0, reqValue: 0, docs: 0, reqLines: 0, sold: 0, varValue: 0, varCount: 0, checkLines: 0, repLines: 0, reqBars: 0, chkBars: 0, repBars: 0, salesBars: 0 }),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [perBar, sel])
+  const allSales = perBar.reduce((s, p) => s + p.sales, 0)
+  const prev = useMemo(() => prevChecks.filter((c) => inSel(c.bar_id)).reduce((t, c) => { const it = byCode.get(c.item_code); if (!it) return t; const m = metrics(it, c); return { sales: t.sales + m.rev, profit: t.profit + m.profit } }, { sales: 0, profit: 0 }),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [prevChecks, byCode, sel])
+  const barCount = sel === 'ALL' ? bars.length : 1
+  const statusCount = { all: perBar.length, ok: perBar.filter((p) => p.status === 'ok').length, var: perBar.filter((p) => p.status === 'var').length, todo: perBar.filter((p) => p.checkLines === 0).length }
+  const ranking = useMemo(() => [...perBar].sort((p, q) => q.sales - p.sales), [perBar])
 
-  /* ---------- สินค้า / หมวด ---------- */
+  /* ---------- สินค้า / หมวด (ตามตัวกรองบาร์) ---------- */
   const { topItems, cats, topVar } = useMemo(() => {
     const im = new Map<string, { name: string; rev: number; qty: number }>()
     const cm = new Map<string, number>()
     const vars: { id: string; bar: string; name: string; variance: number; value: number }[] = []
-    checks.forEach((c) => {
+    checks.filter((c) => inSel(c.bar_id)).forEach((c) => {
       const it = byCode.get(c.item_code); if (!it) return
       const m = metrics(it, c)
       const x = im.get(it.code) || { name: it.name, rev: 0, qty: 0 }; x.rev += m.rev; x.qty += c.sale_qty; im.set(it.code, x)
       cm.set(it.grp, (cm.get(it.grp) || 0) + m.rev)
       if (m.variance !== 0) vars.push({ id: c.id, bar: barName(c.bar_id), name: it.name, variance: m.variance, value: m.varValue })
     })
-    const sorted = [...cm.entries()].filter(([, v]) => v > 0).sort((p, q) => q[1] - p[1])
-    const head = sorted.slice(0, 5), rest = sorted.slice(5).reduce((s, [, v]) => s + v, 0)
     return {
       topItems: [...im.values()].filter((x) => x.rev > 0).sort((p, q) => q.rev - p.rev).slice(0, 8),
-      cats: [...head.map(([l, v], i) => ({ l, v: round2(v), c: CAT_COLORS[i] })), ...(rest > 0 ? [{ l: 'อื่นๆ', v: round2(rest), c: OTHER_COLOR }] : [])],
+      cats: [...cm.entries()].filter(([, v]) => v > 0).sort((p, q) => q[1] - p[1]).map(([l, v]) => ({ l, v: round2(v) })),
       topVar: vars.sort((p, q) => Math.abs(q.value) - Math.abs(p.value)).slice(0, 6),
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checks, byCode, bars])
+  }, [checks, byCode, bars, sel])
+
+  const slices = useMemo(() => {
+    const rows = donutBy === 'bar' ? ranking.filter((p) => p.sales > 0).map((p) => ({ l: p.bar.name, v: p.sales })) : cats
+    const head = rows.slice(0, 5), rest = rows.slice(5)
+    const restV = rest.reduce((s, r) => s + r.v, 0)
+    return [...head.map((r, i) => ({ ...r, c: SLICE_COLORS[i] })), ...(restV > 0 ? [{ l: `อื่นๆ (${rest.length} ${donutBy === 'bar' ? 'บาร์' : 'หมวด'})`, v: round2(restV), c: OTHER_COLOR }] : [])]
+  }, [donutBy, ranking, cats])
 
   /* ---------- แนวโน้ม 14 วัน ---------- */
   const trend = useMemo(() => Array.from({ length: 14 }, (_, i) => {
     const d = shiftDate(date, i - 13)
-    let sales = 0, profit = 0
-    chkT.filter((c) => c.check_date === d).forEach((c) => { const it = byCode.get(c.item_code); if (!it) return; const m = metrics(it, c); sales += m.rev; profit += m.profit })
-    const req = reqT.filter((r) => r.req_date === d).reduce((s, r) => s + r.qty * (byCode.get(r.item_code)?.cost || 0), 0)
-    return { d, sales: round2(sales), profit: round2(profit), req: round2(req) }
-  }), [chkT, reqT, date, byCode])
+    let sales = 0
+    chkT.filter((c) => c.check_date === d && inSel(c.bar_id)).forEach((c) => { const it = byCode.get(c.item_code); if (!it) return; sales += metrics(it, c).rev })
+    const req = reqT.filter((r) => r.req_date === d && inSel(r.bar_id)).reduce((s, r) => s + r.qty * (byCode.get(r.item_code)?.cost || 0), 0)
+    return { d, sales: round2(sales), req: round2(req) }
+  }),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [chkT, reqT, date, byCode, sel])
+  const trendTotal = round2(trend.reduce((s, t) => s + t.sales, 0))
+  const trendDelta = pctDelta(trend.slice(7).reduce((s, t) => s + t.sales, 0), trend.slice(0, 7).reduce((s, t) => s + t.sales, 0))
 
   /* ---------- Book ค้างเซ็นรับ ---------- */
-  const pendingBooks = useMemo(() => books.filter((k) => k.status === 'booked').sort((p, q) => p.book_date.localeCompare(q.book_date)), [books])
+  const pendingBooks = useMemo(() => books.filter((k) => k.status === 'booked' && inSel(k.bar_id)).sort((p, q) => p.book_date.localeCompare(q.book_date)),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [books, sel])
   const oldest = pendingBooks[0] ? daysBetween(pendingBooks[0].book_date, todayBkk()) : 0
 
   /* ---------- ของต่ำกว่า Min ใน BAR REPORT (วันที่เลือก) ---------- */
   const lowMin = useMemo(() => {
     const out: { bar: string; barId: string; name: string; have: number; min: number; unit: string }[] = []
-    reports.filter((r) => r.report_date === b).forEach((rp) => {
+    reports.filter((r) => r.report_date === b && inSel(r.bar_id)).forEach((rp) => {
       const bar = bars.find((x) => x.id === rp.bar_id); const form = formFor(bar)
       if (!form.par) return
       form.groups.forEach((g) => g.items.forEach(([name, size, p]) => {
@@ -136,7 +164,8 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
       }))
     })
     return out
-  }, [reports, bars, b])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reports, bars, b, sel])
 
   /* ---------- คลังกลาง ---------- */
   const stock = useMemo(() => {
@@ -152,65 +181,77 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
   const label = range === 'day' ? thaiDate(date) : range === 'week' ? `7 วัน · ${dmy(a)} – ${dmy(b)}` : `ทั้งเดือน · ${dmy(a)} – ${dmy(b)}`
   const unitWord = range === 'day' ? 'วันนี้' : range === 'week' ? 'ใน 7 วัน' : 'ในเดือนนี้'
   const margin = tot.sales ? round2((tot.profit / tot.sales) * 100) : 0
-  const shownBars = perBar.filter((p) => sfilter === 'all' || p.status === sfilter)
+  const shownBars = perBar.filter((p) => sfilter === 'all' || (sfilter === 'todo' ? p.checkLines === 0 : p.status === sfilter))
+  const unchecked = perBar.filter((p) => inSel(p.bar.id) && p.checkLines === 0).length
+  const actions: { key: string; icon: IconName; text: string; n: number; unit: string; bad?: boolean; go: () => void }[] = [
+    { key: 'chk', icon: 'alert', text: 'บาร์ที่ยังไม่ส่งเช็คสต็อก', n: unchecked, unit: 'บาร์', bad: true, go: () => { setSfilter('todo'); document.getElementById('dx-status')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) } },
+    { key: 'var', icon: 'compare', text: 'รายการส่วนต่างสต็อก', n: tot.varCount, unit: 'รายการ', bad: true, go: () => setDetail({ bar: sel, onlyVar: true }) },
+    { key: 'book', icon: 'clock', text: 'Book ค้างเซ็นรับ', n: pendingBooks.length, unit: 'ใบ', go: () => pendingBooks[0] && onOpen('report', pendingBooks[0].bar_id) },
+    { key: 'min', icon: 'file', text: 'ต่ำกว่า Min ใน BAR REPORT', n: lowMin.length, unit: 'รายการ', bad: true, go: () => lowMin[0] && onOpen('report', lowMin[0].barId) },
+    { key: 'stk', icon: 'warehouse', text: 'คลังกลาง ใกล้หมด / หมด', n: stock.low + stock.out, unit: 'รายการ', bad: stock.out > 0, go: () => onOpen('stock') },
+  ]
+  const todo = actions.filter((x) => x.n > 0).length
 
   return (
     <div className="dash">
-      {/* ---------- Hero ---------- */}
-      <section className="dx-hero">
-        <div className="dx-hero-top no-print">
-          <span className="dx-eyebrow"><Icon name="calendar" size={14} />{label}{loading && ' · กำลังโหลด...'}</span>
-          <div className="dx-hero-tools">
-            <div className="dx-pills">{([['day', 'รายวัน'], ['week', '7 วัน'], ['month', 'รายเดือน']] as const).map(([id, l]) => <button key={id} className={range === id ? 'on' : ''} onClick={() => setRange(id)}>{l}</button>)}</div>
-            <button className="dx-ghost" onClick={() => exportOverview(checks, reqs, byCode, barName, range === 'day' ? 'รายวัน' : range === 'week' ? '7วัน' : 'รายเดือน', range === 'month' ? date.slice(0, 7) : range === 'week' ? `${a}_${b}` : date)}><Icon name="download" size={14} />Excel</button>
-            <button className="dx-ghost" onClick={() => window.print()}><Icon name="printer" size={14} />พิมพ์</button>
-          </div>
+      {/* ---------- แถบควบคุม ---------- */}
+      <div className="dx-toolbar no-print">
+        <div className="dx-tabs">{([['day', 'รายวัน'], ['week', 'รายสัปดาห์'], ['month', 'รายเดือน']] as const).map(([id, l]) => <button key={id} className={range === id ? 'on' : ''} onClick={() => setRange(id)}>{l}</button>)}</div>
+        <span className="dx-eyebrow"><Icon name="calendar" size={14} />{label}{loading && ' · กำลังโหลด...'}</span>
+        <div className="dx-toolbar-r">
+          <Select value={sel} onChange={setSel} minWidth={190} options={[{ value: 'ALL', label: 'ทุกบาร์' }, ...bars.map((x) => ({ value: x.id, label: x.name, sub: x.code }))]} />
+          <button className="dx-btn" onClick={() => exportOverview(checks.filter((c) => inSel(c.bar_id)), reqs.filter((r) => inSel(r.bar_id)), byCode, barName, range === 'day' ? 'รายวัน' : range === 'week' ? '7วัน' : 'รายเดือน', range === 'month' ? date.slice(0, 7) : range === 'week' ? `${a}_${b}` : date)}><Icon name="download" size={15} />Excel</button>
+          <button className="dx-btn" onClick={() => window.print()}><Icon name="printer" size={15} />พิมพ์</button>
         </div>
-        <div className="dx-hero-body">
-          <div className="dx-hero-main">
-            <span className="dx-hero-k">ยอดขาย POS รวมทุกบาร์</span>
-            <b className="dx-hero-v">{baht(tot.sales)}</b>
-            <span className="dx-hero-sub">
-              <span className="dx-up"><Icon name="trend" size={14} />กำไรขั้นต้น {baht(tot.profit)}</span>
-              {tot.sales > 0 && <span>· {margin}% ของยอดขาย</span>}
-            </span>
-            <HeroSpark data={trend.map((t) => t.sales)} />
-            <span className="dx-hero-cap">ยอดขายย้อนหลัง 14 วัน</span>
-          </div>
-          <div className="dx-rings" aria-label="ความคืบหน้าของข้อมูลทุกบาร์">
-            <Ring n={tot.reqBars} total={bars.length} label="เบิกของ" icon="box" />
-            <Ring n={tot.chkBars} total={bars.length} label="เช็คสต็อก" icon="clipboard" />
-            <Ring n={tot.repBars} total={bars.length} label="BAR REPORT" icon="file" />
-          </div>
-        </div>
-      </section>
+      </div>
+      <div className="print-title">KATATHANI BAR CONTROL · {label}</div>
 
       {/* ---------- ตัวเลขหลัก ---------- */}
       <div className="dash-kpis">
-        <Kpi icon="coins" tint="t1" label="กำไรขั้นต้น" value={baht(tot.profit)} sub={tot.sales ? `${margin}% ของยอดขาย` : 'ยังไม่มียอดขาย'} spark={trend.map((t) => t.profit)} />
-        <Kpi icon="box" tint="t2" label="มูลค่าใบเบิก (ต้นทุน)" value={baht(tot.reqValue)} sub={`${tot.docs} ใบ · ${tot.reqLines} รายการ`} spark={trend.map((t) => t.req)} />
-        <Kpi icon="compare" tint="t3" label="มูลค่าส่วนต่างสต็อก" value={baht(tot.varValue)} sub={`${tot.varCount} รายการไม่ตรง`} tone={tot.varValue < 0 ? 'bad' : undefined} />
-        <Kpi icon="clock" tint="t4" label="Book ค้างเซ็นรับ" value={`${pendingBooks.length} ใบ`} sub={pendingBooks.length ? `ค้างนานสุด ${oldest} วัน` : 'ไม่มีใบค้าง'} tone={pendingBooks.length ? 'warn' : undefined} />
-        <Kpi icon="warehouse" tint="t5" label="มูลค่าสต็อกคลังกลาง" value={baht(stock.value)} sub={`${stock.count} รายการ · ต่ำ ${stock.low} · หมด ${stock.out}`} tone={stock.out ? 'bad' : undefined} />
+        <Kpi icon="chart" tint="t2" label="ยอดขาย POS" value={baht(tot.sales)} delta={pctDelta(tot.sales, prev.sales)} prevWord={prevWord} />
+        <Kpi icon="coins" tint="t4" label="กำไรขั้นต้น (ขาย − ต้นทุน)" value={baht(tot.profit)} delta={pctDelta(tot.profit, prev.profit)} prevWord={prevWord} note={tot.sales ? `${margin}% ของยอดขาย` : undefined} />
+        <Kpi icon="clipboard" tint="t3" label="รายการที่เช็คสต็อก" value={String(tot.checkLines)} unit="รายการ" sub={`เบิก ${tot.docs} ใบ · ${tot.reqLines} รายการ`} />
+        <Kpi icon="check" tint="t5" label="บาร์ที่ส่งเช็คสต็อกแล้ว" value={String(tot.chkBars)} unit={`/ ${barCount} บาร์`} progress={barCount ? (tot.chkBars / barCount) * 100 : 0} />
+        <Kpi icon="compare" tint={tot.varValue < 0 ? 'bad' : 't1'} label="มูลค่าส่วนต่างสต็อก" value={baht(tot.varValue)} sub={`${tot.varCount} รายการที่ไม่ตรง`} tone={tot.varValue < 0 ? 'bad' : undefined} />
       </div>
 
-      {/* ---------- สถานะแต่ละบาร์ ---------- */}
-      <section className="dash-card wide">
+      {/* ---------- กราฟ ---------- */}
+      <div className="dash-grid two">
+        <section className="dash-card">
+          <div className="dash-card-head"><h3><Icon name="trend" size={17} />แนวโน้มยอดขาย (14 วันล่าสุด)</h3>
+            <div className="dx-total"><small>ยอดรวม 14 วัน</small><b>{baht(trendTotal)}</b>{trendDelta !== null && <Delta v={trendDelta} />}</div></div>
+          <div className="dash-legend inline"><span><i style={{ background: 'var(--s1)' }} />ยอดขาย POS</span><span><i style={{ background: 'var(--s2)' }} />มูลค่าใบเบิก (ต้นทุน)</span><span className="hint">กดที่กราฟเพื่อไปดูวันนั้น</span></div>
+          <TrendChart data={trend} current={date} onPick={setDate} />
+          <details className="dash-table-view"><summary>ดูเป็นตาราง</summary>
+            <table className="dash-tbl small"><thead><tr><th>วันที่</th><th className="r">ยอดขาย ฿</th><th className="r">มูลค่าใบเบิก ฿</th></tr></thead>
+              <tbody>{trend.map((t) => <tr key={t.d}><td>{dmy(t.d)}</td><td className="r mono">{money(t.sales)}</td><td className="r mono">{money(t.req)}</td></tr>)}</tbody></table>
+          </details>
+        </section>
+
+        <section className="dash-card">
+          <div className="dash-card-head"><h3><Icon name="layers" size={17} />สัดส่วนยอดขาย</h3>
+            <div className="dx-mini-seg"><button className={donutBy === 'bar' ? 'on' : ''} onClick={() => setDonutBy('bar')}>ตามบาร์</button><button className={donutBy === 'cat' ? 'on' : ''} onClick={() => setDonutBy('cat')}>ตามหมวด</button></div></div>
+          {slices.length ? <Donut rows={slices} /> : <Empty text="ยังไม่มียอดขายในช่วงนี้" />}
+        </section>
+      </div>
+
+      {/* ---------- สถานะบาร์ ---------- */}
+      <section className="dash-card wide" id="dx-status">
         <div className="dash-card-head">
-          <h3>สถานะแต่ละบาร์ <small>กดการ์ดเพื่อดูรายละเอียด</small></h3>
+          <h3><Icon name="clipboard" size={17} />สถานะบาร์ (Barcheck) <small>กดการ์ดเพื่อดูรายละเอียด</small></h3>
           <div className="dx-tools no-print">
             <div className="dash-chips">
-              {([['all', 'ทั้งหมด', bars.length], ['ok', 'ปกติ', statusCount.ok], ['var', 'มียอดต่าง', statusCount.var], ['nocheck', 'ยังไม่เช็ค', statusCount.nocheck], ['none', 'ไม่มีข้อมูล', statusCount.none]] as const).map(([id, l, n]) => (
-                <button key={id} className={'dash-chip' + (sfilter === id ? ' on' : '')} onClick={() => setSfilter(id)}>{l} <em>{n}</em></button>
+              {([['all', 'ทั้งหมด'], ['ok', 'ปกติ'], ['var', 'มียอดต่าง'], ['todo', 'ยังไม่เช็ค']] as const).map(([id, l]) => (
+                <button key={id} className={'dash-chip' + (sfilter === id ? ' on' : '')} onClick={() => setSfilter(id)}>{l} <em>{statusCount[id]}</em></button>
               ))}
             </div>
-            <button className="dash-link" onClick={() => setDetail('ALL')}><Icon name="layers" size={13} />ดูข้อมูลทุกบาร์</button>
+            <button className="dash-link" onClick={() => setDetail({ bar: 'ALL' })}><Icon name="layers" size={13} />ดูข้อมูลทุกบาร์</button>
           </div>
         </div>
         {shownBars.length === 0 ? <Empty text="ไม่มีบาร์ในสถานะนี้" /> : (
           <div className="dx-bars">
             {shownBars.map((p) => (
-              <div key={p.bar.id} className={'dx-bar ' + p.status} role="button" tabIndex={0} onClick={() => setDetail(p.bar.id)} onKeyDown={(e) => e.key === 'Enter' && setDetail(p.bar.id)}>
+              <div key={p.bar.id} className={'dx-bar ' + p.status} role="button" tabIndex={0} onClick={() => setDetail({ bar: p.bar.id })} onKeyDown={(e) => e.key === 'Enter' && setDetail({ bar: p.bar.id })}>
                 <div className="dx-bar-top"><span className="dx-bar-code">{p.bar.code}</span><span className={'dx-bar-st ' + p.status}>{p.status === 'ok' ? <Icon name="check" size={12} /> : p.status === 'var' ? <Icon name="alert" size={12} /> : <Icon name="clock" size={12} />}{STATUS_LABEL[p.status]}{p.status === 'var' && ` (${p.varCount})`}</span></div>
                 <b className="dx-bar-name">{p.bar.name}</b>
                 <div className="dx-bar-sales">{p.sales ? <>฿{money(p.sales)}</> : <span className="muted">–</span>}</div>
@@ -227,34 +268,64 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
             ))}
           </div>
         )}
-        <p className="dash-note">รวม {unitWord}: เบิก {tot.docs} ใบ · เช็คสต็อก {tot.checkLines} รายการ · BAR REPORT {tot.repLines} รายการ · ยอดขาย {baht(tot.sales)}</p>
+        <p className="dash-note">รวม {unitWord}: เบิก {tot.reqBars}/{barCount} บาร์ · เช็คสต็อก {tot.chkBars}/{barCount} บาร์ · BAR REPORT {tot.repBars}/{barCount} บาร์</p>
       </section>
 
-      {/* ---------- กราฟ ---------- */}
+      {/* ---------- อันดับ + รายการที่ต้องดำเนินการ ---------- */}
+      <div className="dash-grid two even">
+        <section className="dash-card">
+          <div className="dash-card-head"><h3><Icon name="sparkle" size={17} />อันดับยอดขายตามบาร์</h3>
+            <button className="dash-link" onClick={() => setRankAll((v) => !v)}>{rankAll ? 'ดูแค่ 5 อันดับ' : 'ดูทั้งหมด'}</button></div>
+          <div className="dash-scroll"><table className="dash-tbl small rank">
+            <thead><tr><th>อันดับ</th><th>บาร์</th><th className="r">ยอดขาย</th><th>สัดส่วน</th></tr></thead>
+            <tbody>{(rankAll ? ranking : ranking.slice(0, 5)).map((p, i) => {
+              const share = allSales ? (p.sales / allSales) * 100 : 0
+              return (
+                <tr key={p.bar.id} onClick={() => setDetail({ bar: p.bar.id })} tabIndex={0}>
+                  <td><span className={'dx-rank r' + (i < 3 ? i + 1 : 0)}>{i + 1}</span></td>
+                  <td><b>{p.bar.name}</b></td>
+                  <td className="r mono">{p.sales ? money(p.sales) : '–'}</td>
+                  <td><span className="dx-share"><i><u style={{ width: `${share}%` }} /></i><em>{p.sales ? round2(share) + '%' : '–'}</em></span></td>
+                </tr>
+              )
+            })}</tbody>
+          </table></div>
+        </section>
+
+        <section className="dash-card">
+          <div className="dash-card-head"><h3><Icon name="alert" size={17} />รายการที่ต้องดำเนินการ</h3><span className={'dash-count' + (todo ? ' bad' : ' ok')}>{todo}</span></div>
+          <ul className="dx-actions">
+            {actions.map((x) => (
+              <li key={x.key}><button onClick={x.go} disabled={!x.n}>
+                <span className={'dx-act-ico' + (x.n ? (x.bad ? ' bad' : ' warn') : ' ok')}><Icon name={x.n ? x.icon : 'check'} size={16} /></span>
+                <span className="dx-act-t">{x.text}</span>
+                <span className={'dash-flag ' + (x.n ? (x.bad ? 'bad' : 'warn') : 'ok')}>{x.n} {x.unit}</span>
+                <Icon name="arrow" size={14} />
+              </button></li>
+            ))}
+          </ul>
+        </section>
+      </div>
+
+      {/* ---------- วิเคราะห์ภาพรวม ---------- */}
+      <section className="dash-card wide">
+        <div className="dash-card-head"><h3><Icon name="chart" size={17} />วิเคราะห์ภาพรวม</h3></div>
+        <div className="dx-ana">
+          <Ana icon="trend" tint="t5" label="ยอดขายเฉลี่ย / บาร์" value={baht(tot.salesBars ? tot.sales / tot.salesBars : 0)} sub={`จาก ${tot.salesBars} บาร์ที่มียอดขาย`} />
+          <Ana icon="coins" tint="t4" label="อัตรากำไรขั้นต้น" value={`${margin}%`} sub={`กำไร ${baht(tot.profit)}`} />
+          <Ana icon="box" tint="t2" label="มูลค่าเบิกต่อยอดขาย" value={tot.sales ? `${round2((tot.reqValue / tot.sales) * 100)}%` : '–'} sub={`เบิก ${baht(tot.reqValue)}`} />
+          <Ana icon="clipboard" tint="t3" label="รายการที่ขายได้" value={`${tot.sold}`} sub={`จาก ${tot.checkLines} รายการที่เช็ค`} />
+        </div>
+      </section>
+
       <div className="dash-grid">
         <section className="dash-card span2">
-          <div className="dash-card-head"><h3>แนวโน้ม 14 วัน <small>กดจุดเพื่อไปดูวันนั้น</small></h3>
-            <div className="dash-legend"><span><i style={{ background: 'var(--s1)' }} />ยอดขาย POS</span><span><i style={{ background: 'var(--s2)' }} />มูลค่าใบเบิก (ต้นทุน)</span></div></div>
-          <TrendChart data={trend} current={date} onPick={setDate} />
-          <details className="dash-table-view"><summary>ดูเป็นตาราง</summary>
-            <table className="dash-tbl small"><thead><tr><th>วันที่</th><th className="r">ยอดขาย ฿</th><th className="r">มูลค่าใบเบิก ฿</th></tr></thead>
-              <tbody>{trend.map((t) => <tr key={t.d}><td>{dmy(t.d)}</td><td className="r mono">{money(t.sales)}</td><td className="r mono">{money(t.req)}</td></tr>)}</tbody></table>
-          </details>
-        </section>
-
-        <section className="dash-card">
-          <div className="dash-card-head"><h3>ยอดขายตามหมวดสินค้า</h3></div>
-          {cats.length ? <Donut rows={cats} /> : <Empty text="ยังไม่มียอดขายในช่วงนี้" />}
-        </section>
-
-        <section className="dash-card">
-          <div className="dash-card-head"><h3>ยอดขายแยกตามบาร์</h3></div>
-          <Bars rows={[...perBar].sort((p, q) => q.sales - p.sales).map((p) => ({ k: p.bar.id, l: p.bar.name, v: p.sales }))} max={maxSales} />
-        </section>
-
-        <section className="dash-card span2">
-          <div className="dash-card-head"><h3>สินค้าขายดี</h3></div>
+          <div className="dash-card-head"><h3><Icon name="wine" size={17} />สินค้าขายดี</h3></div>
           {topItems.length ? <Bars rows={topItems.map((x) => ({ k: x.name, l: x.name, v: round2(x.rev), note: `${round2(x.qty)} หน่วย` }))} max={topItems[0].rev} wide /> : <Empty text="ยังไม่มียอดขายในช่วงนี้" />}
+        </section>
+        <section className="dash-card">
+          <div className="dash-card-head"><h3><Icon name="box" size={17} />ยอดขายแยกตามบาร์</h3></div>
+          <Bars rows={ranking.map((p) => ({ k: p.bar.id, l: p.bar.name, v: p.sales }))} max={Math.max(1, ...perBar.map((p) => p.sales))} />
         </section>
       </div>
 
@@ -272,6 +343,7 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
               ))}
             </ul>
           )}
+          {pendingBooks.length > 0 && <p className="dash-note">ค้างนานสุด {oldest} วัน</p>}
         </section>
 
         <section className="dash-card">
@@ -307,7 +379,7 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
       {/* ---------- คลังกลาง ---------- */}
       <div className="dash-grid">
         <section className="dash-card span2">
-          <div className="dash-card-head"><h3>คลังกลาง · สินค้าใกล้หมด</h3><button className="dash-link" onClick={() => onOpen('stock')}>ดูคลังทั้งหมด <Icon name="arrow" size={13} /></button></div>
+          <div className="dash-card-head"><h3><Icon name="warehouse" size={17} />คลังกลาง · สินค้าใกล้หมด</h3><button className="dash-link" onClick={() => onOpen('stock')}>ดูคลังทั้งหมด <Icon name="arrow" size={13} /></button></div>
           {stock.list.length === 0 ? <Empty ok text="สต็อกทุกรายการเกิน 10" /> : (
             <div className="dash-scroll"><table className="dash-tbl small">
               <thead><tr><th>สินค้า</th><th>หมวด</th><th className="r">คงเหลือ</th><th>สถานะ</th></tr></thead>
@@ -319,78 +391,54 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
         </section>
 
         <section className="dash-card">
-          <div className="dash-card-head"><h3>ปริมาณข้อมูลในระบบ</h3></div>
+          <div className="dash-card-head"><h3><Icon name="database" size={17} />ปริมาณข้อมูลในระบบ</h3></div>
           <dl className="dash-facts">
             <div><dt>ใบเบิก {unitWord}</dt><dd>{tot.docs} ใบ</dd></div>
             <div><dt>รายการเบิก</dt><dd>{tot.reqLines}</dd></div>
             <div><dt>ผลเช็คสต็อก</dt><dd>{tot.checkLines}</dd></div>
-            <div><dt>BAR REPORT ที่กรอก</dt><dd>{reports.filter((r) => Object.values(r.rows || {}).some(filledRow)).length} ฉบับ</dd></div>
-            <div><dt>Book ทั้งหมด / ค้าง</dt><dd>{books.length} / {pendingBooks.length}</dd></div>
+            <div><dt>BAR REPORT ที่กรอก</dt><dd>{reports.filter((r) => inSel(r.bar_id) && Object.values(r.rows || {}).some(filledRow)).length} ฉบับ</dd></div>
+            <div><dt>Book ทั้งหมด / ค้าง</dt><dd>{books.filter((k) => inSel(k.bar_id)).length} / {pendingBooks.length}</dd></div>
             <div><dt>คลัง: รับเข้า · ตัดออก · ปรับ</dt><dd>{mv.receive} · {mv.writeoff} · {mv.adjust}</dd></div>
+            <div><dt>มูลค่าสต็อกคลังกลาง</dt><dd>{baht(stock.value)}</dd></div>
             <div><dt>สินค้าในคลัง</dt><dd>{stock.count} รายการ</dd></div>
           </dl>
           <button className="dash-link" onClick={() => onOpen('compare')}>เปรียบเทียบยอดเบิก <Icon name="arrow" size={13} /></button>
         </section>
       </div>
 
-      {detail && <DetailModal bars={bars} items={items} reqs={reqs} checks={checks} barId={detail} date={date} period={range} onClose={() => setDetail(null)} />}
+      {detail && <DetailModal bars={bars} items={items} reqs={reqs} checks={checks} barId={detail.bar} date={date} period={range} initVar={detail.onlyVar} onClose={() => setDetail(null)} />}
     </div>
   )
 }
 
 /* ================= ชิ้นส่วนย่อย ================= */
-function Kpi({ icon, tint, label, value, sub, tone, spark }: { icon: IconName; tint: string; label: string; value: string; sub: string; tone?: 'bad' | 'warn'; spark?: number[] }) {
+function Kpi({ icon, tint, label, value, unit, sub, note, delta, prevWord, progress, tone }: { icon: IconName; tint: string; label: string; value: string; unit?: string; sub?: string; note?: string; delta?: number | null; prevWord?: string; progress?: number; tone?: 'bad' | 'warn' }) {
   return (
-    <div className={'dash-kpi ' + tint + (tone ? ' ' + tone : '')}>
-      <div className="dash-kpi-top"><span className="dash-kpi-ico"><Icon name={icon} size={17} /></span>{spark && spark.some((v) => v) && <Spark data={spark} />}</div>
-      <span className="dash-kpi-l">{label}</span>
-      <b>{value}</b>
-      <small>{tone === 'bad' ? <Icon name="alert" size={12} /> : tone === 'warn' ? <Icon name="clock" size={12} /> : null}{sub}</small>
+    <div className={'dk ' + tint + (tone ? ' ' + tone : '')}>
+      <span className="dk-ico"><Icon name={icon} size={22} /></span>
+      <div className="dk-body">
+        <span className="dk-l">{label}</span>
+        <b>{value}{unit && <small className="u"> {unit}</small>}</b>
+        {progress !== undefined && <div className="dk-prog"><i><u style={{ width: `${progress}%` }} /></i><em>{Math.round(progress)}%</em></div>}
+        {delta !== undefined && (delta === null
+          ? <small className="dk-sub">{note || `ยังไม่มีข้อมูล${prevWord || ''}เทียบ`}</small>
+          : <small className="dk-sub"><Delta v={delta} />เทียบกับ{prevWord}{note ? ` · ${note}` : ''}</small>)}
+        {sub && <small className="dk-sub">{tone === 'bad' && <Icon name="alert" size={12} />}{sub}</small>}
+      </div>
     </div>
   )
 }
+const Delta = ({ v }: { v: number }) => <span className={'dx-delta ' + (v >= 0 ? 'up' : 'down')}>{v >= 0 ? '▲ +' : '▼ '}{v}%</span>
+const Ana = ({ icon, tint, label, value, sub }: { icon: IconName; tint: string; label: string; value: string; sub: string }) => (
+  <div className={'dx-an dk ' + tint}><span className="dk-ico"><Icon name={icon} size={20} /></span><div><small>{label}</small><b>{value}</b><em>{sub}</em></div></div>
+)
 
 const Step = ({ ok, icon, text }: { ok: boolean; icon: IconName; text: string }) => (
   <span className={'dx-step' + (ok ? ' ok' : '')}><Icon name={ok ? 'check' : icon} size={12} />{text}</span>
 )
 const Empty = ({ text, ok }: { text: string; ok?: boolean }) => <div className={'dash-empty' + (ok ? ' ok' : '')}>{ok && <Icon name="checkCircle" size={18} />}{text}</div>
 
-/** วงแหวนความคืบหน้า (n จาก total บาร์) */
-function Ring({ n, total, label, icon }: { n: number; total: number; label: string; icon: IconName }) {
-  const r = 27, c = 2 * Math.PI * r, f = total ? n / total : 0
-  return (
-    <div className="dx-ring" title={`${label}: ${n} จาก ${total} บาร์`}>
-      <svg viewBox="0 0 68 68" role="img" aria-label={`${label} ${n} จาก ${total} บาร์`}>
-        <circle cx="34" cy="34" r={r} className="trk" />
-        <circle cx="34" cy="34" r={r} className="val" strokeDasharray={`${f * c} ${c}`} transform="rotate(-90 34 34)" />
-      </svg>
-      <div className="dx-ring-c"><b>{n}</b><small>/{total}</small></div>
-      <span><Icon name={icon} size={12} />{label}</span>
-    </div>
-  )
-}
-
-/** เส้นย่อในการ์ด (ไม่มีแกน) */
-function Spark({ data }: { data: number[] }) {
-  const W = 84, H = 30, max = Math.max(1, ...data), min = Math.min(0, ...data)
-  const x = (i: number) => (i * W) / (data.length - 1), y = (v: number) => 3 + (1 - (v - min) / (max - min || 1)) * (H - 6)
-  const d = data.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
-  return <svg className="dash-spark" viewBox={`0 0 ${W} ${H}`} aria-hidden><path d={`${d} L${W},${H} L0,${H} Z`} className="a" /><path d={d} className="l" /><circle cx={x(data.length - 1)} cy={y(data[data.length - 1])} r="2.5" /></svg>
-}
-
-/** เส้นย่อใน Hero (สีขาวบนพื้นแดง) */
-function HeroSpark({ data }: { data: number[] }) {
-  const W = 420, H = 64, max = Math.max(1, ...data)
-  const x = (i: number) => (i * W) / (data.length - 1), y = (v: number) => 6 + (1 - v / max) * (H - 12)
-  const d = data.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
-  return (
-    <svg className="dx-spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
-      <path d={`${d} L${W},${H} L0,${H} Z`} className="a" /><path d={d} className="l" vectorEffect="non-scaling-stroke" />
-    </svg>
-  )
-}
-
-/** โดนัทแสดงสัดส่วนยอดขายตามหมวด · ตัวเลขและเปอร์เซ็นต์อยู่ในคำอธิบายด้านข้าง */
+/** โดนัทแสดงสัดส่วนยอดขาย · ตัวเลขและเปอร์เซ็นต์อยู่ในคำอธิบายด้านข้าง */
 function Donut({ rows }: { rows: { l: string; v: number; c: string }[] }) {
   const total = rows.reduce((s, r) => s + r.v, 0) || 1
   const [hi, setHi] = useState<number | null>(null)
@@ -399,7 +447,7 @@ function Donut({ rows }: { rows: { l: string; v: number; c: string }[] }) {
   return (
     <div className="dx-donut">
       <div className="dx-donut-chart">
-        <svg viewBox="0 0 140 140" role="img" aria-label="สัดส่วนยอดขายตามหมวดสินค้า">
+        <svg viewBox="0 0 140 140" role="img" aria-label="สัดส่วนยอดขาย">
           <circle cx="70" cy="70" r={r} className="trk" />
           {rows.map((x, i) => {
             const len = (x.v / total) * C, off = acc; acc += len

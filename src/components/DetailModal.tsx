@@ -5,10 +5,10 @@ import { fmtQty, metrics, money, round2, thaiDate } from '../lib/util'
 import type { Bar, Barcheck, Item, Requisition } from '../types'
 
 /** รายละเอียดทั้งหมดของช่วงที่เลือก: ผลเช็คสต็อก · ใบเบิก · เทียบรายบาร์ (กรองตามบาร์ / หมวด / ส่วนต่าง) */
-export default function DetailModal({ bars, items, reqs, checks, barId, date, period, onClose }: { bars: Bar[]; items: Item[]; reqs: Requisition[]; checks: Barcheck[]; barId: string; date: string; period: 'day' | 'week' | 'month'; onClose: () => void }) {
+export default function DetailModal({ bars, items, reqs, checks, barId, date, period, initVar, onClose }: { bars: Bar[]; items: Item[]; reqs: Requisition[]; checks: Barcheck[]; barId: string; date: string; period: 'day' | 'week' | 'month'; initVar?: boolean; onClose: () => void }) {
   const [dq, setDq] = useState('')
   const [dcat, setDcat] = useState('ALL')
-  const [dvar, setDvar] = useState(false)
+  const [dvar, setDvar] = useState(!!initVar)
   const [tab, setTab] = useState<'req' | 'check' | 'matrix'>('check')
   const byCode = useMemo(() => new Map(items.map((i) => [i.code, i])), [items])
   const barName = (id: string) => bars.find((b) => b.id === id)?.name || id
