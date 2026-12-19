@@ -158,7 +158,7 @@ export default function App() {
         <SideMenu pages={allowed} page={cur.id} onGo={go} />
 
         <main className="app-main">
-          <header className="ph no-print">
+          {cur.id !== 'dashboard' && <header className="ph no-print">
             <span className="ph-ico"><Icon name={cur.icon} size={22} /></span>
             <div className="ph-text"><h1>{cur.label}</h1>{cur.sub && <p>{cur.sub}</p>}</div>
             {DATED.includes(cur.id)
@@ -171,7 +171,7 @@ export default function App() {
                 </div>
               )
               : <div className="ph-date"><Icon name="calendar" size={15} /> {thaiDate(todayBkk())}</div>}
-          </header>
+          </header>}
 
           {/* เลือกบาร์จากในหน้า (เฉพาะหน้าที่ทำงานกับบาร์) */}
           {cur.needsBar && (barId

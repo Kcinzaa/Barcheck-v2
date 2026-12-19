@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Icon, { type IconName } from '../components/Icon'
 import DetailModal from '../components/DetailModal'
+import DatePicker from '../components/DatePicker'
 import Select from '../components/Select'
 import { rangeOf } from '../lib/hooks'
 import { useApp } from '../lib/data'
@@ -194,16 +195,22 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
 
   return (
     <div className="dash">
-      {/* ---------- แถบควบคุม ---------- */}
-      <div className="dx-toolbar no-print">
-        <div className="dx-tabs">{([['day', 'รายวัน'], ['week', 'รายสัปดาห์'], ['month', 'รายเดือน']] as const).map(([id, l]) => <button key={id} className={range === id ? 'on' : ''} onClick={() => setRange(id)}>{l}</button>)}</div>
-        {(range !== 'day' || loading) && <span className="dx-eyebrow"><Icon name="calendar" size={14} />{range !== 'day' && label}{loading && ' · กำลังโหลด...'}</span>}
-        <div className="dx-toolbar-r">
-          <Select value={sel} onChange={setSel} minWidth={190} options={[{ value: 'ALL', label: 'ทุกบาร์' }, ...bars.map((x) => ({ value: x.id, label: x.name, sub: x.code }))]} />
+      {/* ---------- หัวหน้า + แถบควบคุม ---------- */}
+      <div className="dx-head no-print">
+        <div className="dx-head-t"><h1>แดชบอร์ดภาพรวม</h1><p>ภาพรวมการขาย • สต็อก • การเบิก • ประสิทธิภาพบาร์{loading && ' · กำลังโหลด...'}</p></div>
+        <div className="dx-head-r">
+          <div className="dx-tabs">{([['day', 'รายวัน'], ['week', 'รายสัปดาห์'], ['month', 'รายเดือน']] as const).map(([id, l]) => <button key={id} className={range === id ? 'on' : ''} onClick={() => setRange(id)}>{l}</button>)}</div>
+          <div className="dx-date">
+            <button onClick={() => setDate(shiftDate(date, -1))} aria-label="วันก่อนหน้า"><Icon name="left" size={15} /></button>
+            <DatePicker value={date} max={todayBkk()} onChange={setDate} />
+            <button onClick={() => setDate(shiftDate(date, 1))} disabled={date >= todayBkk()} aria-label="วันถัดไป"><Icon name="right" size={15} /></button>
+          </div>
+          <Select value={sel} onChange={setSel} minWidth={150} options={[{ value: 'ALL', label: 'ทุกบาร์' }, ...bars.map((x) => ({ value: x.id, label: x.name, sub: x.code }))]} />
           <button className="dx-btn" onClick={() => exportOverview(checks.filter((c) => inSel(c.bar_id)), reqs.filter((r) => inSel(r.bar_id)), byCode, barName, range === 'day' ? 'รายวัน' : range === 'week' ? '7วัน' : 'รายเดือน', range === 'month' ? date.slice(0, 7) : range === 'week' ? `${a}_${b}` : date)}><Icon name="download" size={15} />Excel</button>
-          <button className="dx-btn" onClick={() => window.print()}><Icon name="printer" size={15} />พิมพ์</button>
+          <button className="dx-btn" onClick={() => window.print()} aria-label="พิมพ์"><Icon name="printer" size={15} /></button>
         </div>
       </div>
+      {range !== 'day' && <div className="dx-range no-print"><Icon name="calendar" size={14} />{label}</div>}
       <div className="print-title">KATATHANI BAR CONTROL · {label}</div>
 
       {/* ---------- ตัวเลขหลัก ---------- */}
@@ -216,8 +223,8 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
       </div>
 
       {/* ---------- กราฟ ---------- */}
-      <div className="dash-grid two">
-        <section className="dash-card">
+      <div className="dx-main">
+        <section className="dash-card c7">
           <div className="dash-card-head"><h3><Icon name="trend" size={17} />แนวโน้มยอดขาย (14 วันล่าสุด)</h3>
             <div className="dx-total"><small>ยอดรวม 14 วัน</small><b>{baht(trendTotal)}</b>{trendDelta !== null && <Delta v={trendDelta} />}</div></div>
           <div className="dash-legend inline"><span><i style={{ background: 'var(--s1)' }} />ยอดขาย POS</span><span><i style={{ background: 'var(--s2)' }} />มูลค่าใบเบิก (ต้นทุน)</span><span className="hint">กดที่กราฟเพื่อไปดูวันนั้น</span></div>
@@ -228,17 +235,16 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
           </details>
         </section>
 
-        <section className="dash-card">
+        <section className="dash-card c5">
           <div className="dash-card-head"><h3><Icon name="layers" size={17} />สัดส่วนยอดขาย</h3>
             <div className="dx-mini-seg"><button className={donutBy === 'bar' ? 'on' : ''} onClick={() => setDonutBy('bar')}>ตามบาร์</button><button className={donutBy === 'cat' ? 'on' : ''} onClick={() => setDonutBy('cat')}>ตามหมวด</button></div></div>
           {slices.length ? <Donut rows={slices} /> : <Empty text="ยังไม่มียอดขายในช่วงนี้" />}
         </section>
-      </div>
 
       {/* ---------- สถานะบาร์ ---------- */}
-      <section className="dash-card wide" id="dx-status">
+      <section className="dash-card c5 rs2" id="dx-status">
         <div className="dash-card-head">
-          <h3><Icon name="clipboard" size={17} />สถานะบาร์ (Barcheck) <small>กดการ์ดเพื่อดูรายละเอียด</small></h3>
+          <h3><Icon name="clipboard" size={17} />สถานะบาร์</h3>
           <div className="dx-tools no-print">
             <div className="dash-chips">
               {([['all', 'ทั้งหมด'], ['ok', 'ปกติ'], ['var', 'มียอดต่าง'], ['todo', 'ยังไม่เช็ค']] as const).map(([id, l]) => (
@@ -252,18 +258,13 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
           <div className="dx-bars">
             {shownBars.map((p) => (
               <div key={p.bar.id} className={'dx-bar ' + p.status} role="button" tabIndex={0} onClick={() => setDetail({ bar: p.bar.id })} onKeyDown={(e) => e.key === 'Enter' && setDetail({ bar: p.bar.id })}>
-                <div className="dx-bar-top"><span className="dx-bar-code">{p.bar.code}</span><span className={'dx-bar-st ' + p.status}>{p.status === 'ok' ? <Icon name="check" size={12} /> : p.status === 'var' ? <Icon name="alert" size={12} /> : <Icon name="clock" size={12} />}{STATUS_LABEL[p.status]}{p.status === 'var' && ` (${p.varCount})`}</span></div>
+                <span className="dx-bar-code">{p.bar.code}</span>
                 <b className="dx-bar-name">{p.bar.name}</b>
-                <div className="dx-bar-sales">{p.sales ? <>฿{money(p.sales)}</> : <span className="muted">–</span>}</div>
-                <div className="dx-bar-steps" aria-label={`เบิกของ ${p.docs ? 'แล้ว' : 'ยัง'} เช็คสต็อก ${p.checkLines ? 'แล้ว' : 'ยัง'} BAR REPORT ${p.repLines ? 'แล้ว' : 'ยัง'}`}>
-                  <Step ok={!!p.docs} icon="box" text="เบิก" />
-                  <Step ok={!!p.checkLines} icon="clipboard" text="เช็ค" />
-                  <Step ok={!!p.repLines} icon="file" text="REPORT" />
+                <div className="dx-bar-bot">
+                  <span className={'dx-bar-st ' + p.status}>{p.status === 'ok' ? <Icon name="check" size={11} /> : p.status === 'var' ? <Icon name="alert" size={11} /> : <i className="dot" />}{p.status === 'ok' ? 'ปกติ' : p.status === 'var' ? `ต่าง ${p.varCount}` : 'ยังไม่เช็ค'}</span>
+                  <span className="dx-bar-sales">{p.sales ? <>฿{money(p.sales)}</> : <span className="muted">฿0.00</span>}</span>
                 </div>
-                <div className="dx-bar-foot">
-                  {p.pending ? <span className="dash-flag warn"><Icon name="clock" size={12} />Book {p.pending}</span> : <span />}
-                  <button className="dx-open no-print" onClick={(e) => { e.stopPropagation(); onOpen('report', p.bar.id) }} title="เปิด BAR REPORT ของบาร์นี้">BAR REPORT <Icon name="arrow" size={12} /></button>
-                </div>
+                {p.pending > 0 && <span className="dx-bar-book" title="Book ค้างเซ็นรับ"><Icon name="clock" size={11} />Book {p.pending}</span>}
               </div>
             ))}
           </div>
@@ -272,8 +273,7 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
       </section>
 
       {/* ---------- อันดับ + รายการที่ต้องดำเนินการ ---------- */}
-      <div className="dash-grid two even">
-        <section className="dash-card">
+        <section className="dash-card c4">
           <div className="dash-card-head"><h3><Icon name="sparkle" size={17} />อันดับยอดขายตามบาร์</h3>
             <button className="dash-link" onClick={() => setRankAll((v) => !v)}>{rankAll ? 'ดูแค่ 5 อันดับ' : 'ดูทั้งหมด'}</button></div>
           <div className="dash-scroll"><table className="dash-tbl small rank">
@@ -292,7 +292,7 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
           </table></div>
         </section>
 
-        <section className="dash-card">
+        <section className="dash-card c3">
           <div className="dash-card-head"><h3><Icon name="alert" size={17} />รายการที่ต้องดำเนินการ</h3><span className={'dash-count' + (todo ? ' bad' : ' ok')}>{todo}</span></div>
           <ul className="dx-actions">
             {actions.map((x) => (
@@ -305,10 +305,9 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
             ))}
           </ul>
         </section>
-      </div>
 
       {/* ---------- วิเคราะห์ภาพรวม ---------- */}
-      <section className="dash-card wide">
+      <section className="dash-card c7">
         <div className="dash-card-head"><h3><Icon name="chart" size={17} />วิเคราะห์ภาพรวม</h3></div>
         <div className="dx-ana">
           <Ana icon="trend" tint="t5" label="ยอดขายเฉลี่ย / บาร์" value={baht(tot.salesBars ? tot.sales / tot.salesBars : 0)} sub={`จาก ${tot.salesBars} บาร์ที่มียอดขาย`} />
@@ -317,6 +316,7 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
           <Ana icon="clipboard" tint="t3" label="รายการที่ขายได้" value={`${tot.sold}`} sub={`จาก ${tot.checkLines} รายการที่เช็ค`} />
         </div>
       </section>
+      </div>
 
       <div className="dash-grid">
         <section className="dash-card span2">
@@ -433,9 +433,6 @@ const Ana = ({ icon, tint, label, value, sub }: { icon: IconName; tint: string; 
   <div className={'dx-an dk ' + tint}><span className="dk-ico"><Icon name={icon} size={20} /></span><div><small>{label}</small><b>{value}</b><em>{sub}</em></div></div>
 )
 
-const Step = ({ ok, icon, text }: { ok: boolean; icon: IconName; text: string }) => (
-  <span className={'dx-step' + (ok ? ' ok' : '')}><Icon name={ok ? 'check' : icon} size={12} />{text}</span>
-)
 const Empty = ({ text, ok }: { text: string; ok?: boolean }) => <div className={'dash-empty' + (ok ? ' ok' : '')}>{ok && <Icon name="checkCircle" size={18} />}{text}</div>
 
 /** โดนัทแสดงสัดส่วนยอดขาย · ตัวเลขและเปอร์เซ็นต์อยู่ในคำอธิบายด้านข้าง */
@@ -484,7 +481,7 @@ function Bars({ rows, max, wide }: { rows: { k: string; l: string; v: number; no
 
 /** เส้น 2 ชุด (หน่วยเดียวกัน ฿) · เลื่อนเมาส์ดูค่ารายวัน · กดเพื่อเปลี่ยนวันที่ที่ดู */
 function TrendChart({ data, current, onPick }: { data: { d: string; sales: number; req: number }[]; current: string; onPick: (d: string) => void }) {
-  const W = 640, H = 230, L = 46, R = 14, T = 12, B = 26
+  const W = 760, H = 236, L = 46, R = 14, T = 12, B = 26
   const [hi, setHi] = useState<number | null>(null)
   const maxV = Math.max(1, ...data.flatMap((d) => [d.sales, d.req]))
   const step = (() => { const raw = maxV / 4; const p = Math.pow(10, Math.floor(Math.log10(raw))); const f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p })()
