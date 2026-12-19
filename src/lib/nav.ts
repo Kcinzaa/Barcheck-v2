@@ -1,7 +1,7 @@
 import type { IconName } from '../components/Icon'
 import type { Role } from '../types'
 
-export type PageId = 'dashboard' | 'req' | 'check' | 'report' | 'produce' | 'overview' | 'compare' | 'stock' | 'print' | 'users'
+export type PageId = 'dashboard' | 'req' | 'check' | 'report' | 'produce' | 'compare' | 'stock' | 'print' | 'users'
 export type NavGroup = 'work' | 'sup' | 'sys'
 
 export interface NavPage {
@@ -27,7 +27,6 @@ export const PAGES: NavPage[] = [
   { id: 'report', label: 'BAR REPORT', short: 'Bar Report', sub: 'รายงานบาร์ประจำวันตามแบบฟอร์มกระดาษ พิมพ์ได้', icon: 'file', group: 'work', roles: ['staff', 'supervisor', 'admin'], needsBar: true },
   { id: 'produce', label: 'ผลไม้และวัตถุดิบสด', short: 'ผลไม้', sub: 'รายงานผลไม้ น้ำผลไม้ ผัก วัตถุดิบสด พร้อม Par Stock ของแต่ละเอาท์เล็ต', icon: 'layers', group: 'work', roles: ['staff', 'supervisor', 'admin'], needsBar: true },
   { id: 'dashboard', label: 'แดชบอร์ดภาพรวม', short: 'แดชบอร์ด', sub: 'ข้อมูลทั้งระบบทุกบาร์ในหน้าเดียว — เบิกของ เช็คสต็อก BAR REPORT Book และคลัง', icon: 'home', group: 'sup', roles: ['supervisor', 'admin'] },
-  { id: 'overview', label: 'ภาพรวมและสรุปยอดขาย', short: 'ภาพรวม', sub: '', icon: 'chart', group: 'sup', roles: ['supervisor', 'admin'] },
   { id: 'compare', label: 'เปรียบเทียบยอดเบิก', short: 'เปรียบเทียบ', sub: '', icon: 'compare', group: 'sup', roles: ['supervisor', 'admin'] },
   { id: 'stock', label: 'คลังสินค้า', short: 'คลัง', sub: '', icon: 'warehouse', group: 'sup', roles: ['supervisor', 'admin'] },
   { id: 'print', label: 'พิมพ์เอกสาร', short: 'พิมพ์', sub: '', icon: 'printer', group: 'sup', roles: ['supervisor', 'admin'] },
@@ -37,7 +36,7 @@ export const PAGES: NavPage[] = [
 /** เมนูล่างบนมือถือ: ปุ่มหลักของแต่ละบทบาท (ที่เหลืออยู่ใน "เพิ่มเติม") */
 export const MOBILE_PRIMARY: Record<Role, PageId[]> = {
   staff: ['req', 'check', 'report', 'produce'],
-  supervisor: ['dashboard', 'overview', 'stock', 'report'],
+  supervisor: ['dashboard', 'stock', 'report', 'compare'],
   admin: ['req', 'check', 'report', 'dashboard'],
 }
 

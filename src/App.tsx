@@ -12,7 +12,7 @@ import { configured, demo, supabase } from './lib/supabase'
 import { shiftDate, thaiDate, todayBkk } from './lib/util'
 
 /** หน้าที่ใช้ "วันที่ทำงาน" กลาง (เลือกที่หัวหน้า) */
-const DATED = ['req', 'check', 'report', 'produce', 'dashboard', 'overview', 'compare', 'print']
+const DATED = ['req', 'check', 'report', 'produce', 'dashboard', 'compare', 'print']
 import BarReport from './pages/BarReport'
 import Compare from './pages/Compare'
 import Dashboard from './pages/Dashboard'
@@ -22,7 +22,6 @@ import ProduceReport from './pages/ProduceReport'
 import StaffBarcheck from './pages/StaffBarcheck'
 import StaffRequisition from './pages/StaffRequisition'
 import Stock from './pages/Stock'
-import Supervisor from './pages/Supervisor'
 import Users from './pages/Users'
 import type { Role } from './types'
 
@@ -169,8 +168,7 @@ export default function App() {
               )}
               {cur.id === 'report' && barId && <div className="fill"><BarReport key={barId + viewDate} barId={barId} date={viewDate} canWrite={canWriteDate && profile.role !== 'supervisor'} /></div>}
               {cur.id === 'produce' && barId && <div className="fill"><ProduceReport key={'p' + barId + viewDate} barId={barId} date={viewDate} canWrite={canWriteDate && profile.role !== 'supervisor'} /></div>}
-              {cur.id === 'dashboard' && <div className="fill"><Dashboard date={viewDate} onOpen={(p, b) => { if (b) chooseBar(b); go(p) }} /></div>}
-              {cur.id === 'overview' && <div className="fill"><Supervisor date={viewDate} setDate={setViewDate} /></div>}
+              {cur.id === 'dashboard' && <div className="fill"><Dashboard date={viewDate} setDate={setViewDate} onOpen={(p, b) => { if (b) chooseBar(b); go(p) }} /></div>}
               {cur.id === 'compare' && <div className="fill"><Compare date={viewDate} /></div>}
               {cur.id === 'stock' && <div className="fill"><Stock editable={profile.role === 'admin'} /></div>}
               {cur.id === 'print' && <div className="fill"><PrintDocs date={viewDate} /></div>}
