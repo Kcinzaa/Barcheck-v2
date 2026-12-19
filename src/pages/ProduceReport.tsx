@@ -139,7 +139,7 @@ export default function ProduceReport({ barId, date, canWrite }: { barId: string
       <div className="br-sheet">
         <div className="br-head">
           <div className="br-logo"><Logo size={40} /><div><b>KATATHANI</b><span>PHUKET BEACH RESORT</span></div></div>
-          <h2 className="br-title">FRESH PRODUCE REPORT<small>{bar?.name}</small></h2>
+          <h2 className="br-title">BAR REPORT<small>{bar?.name}</small></h2>
           <div className="br-meta">
             <div><span>DATE :</span><b>{thaiDate(date)}</b></div>
             <div><span>OUTLET :</span><b>{bar?.name}</b></div>
