@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Icon from './Icon'
 import { Modal } from './ui'
+import SignPad from './SignPad'
 import { toast } from './Toast'
 import { useApp } from '../lib/data'
 import { supabase } from '../lib/supabase'
@@ -44,6 +45,7 @@ export default function BookPanel({ barId, canWrite, parGroups, onHand }: Props)
   const [missing, setMissing] = useState(false)
   const [gen, setGen] = useState(false)
   const [rcv, setRcv] = useState<TransferBook | null>(null)
+  const [view, setView] = useState<TransferBook | null>(null)
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('transfer_books').select('*').eq('bar_id', barId).order('book_date', { ascending: false }).order('created_at', { ascending: false }).limit(30)
@@ -69,11 +71,19 @@ export default function BookPanel({ barId, canWrite, parGroups, onHand }: Props)
 
   const pendingCount = (books || []).filter((b) => b.status === 'booked').length
 
-  const receive = async () => {
+  const receive = async (v: { name: string; recv: number[]; note: string; sign: string }) => {
     if (!rcv) return
-    const { error } = await supabase.from('transfer_books').update({ status: 'received', received_by: profile?.full_name || profile?.username || '', received_at: new Date().toISOString() }).eq('id', rcv.id)
+    const received_lines = rcv.lines.map((l, i) => ({ code: l.code, name: l.name, sent: l.qty, recv: v.recv[i] }))
+    const base = { status: 'received', received_by: v.name, received_at: new Date().toISOString() }
+    let { error } = await supabase.from('transfer_books').update({ ...base, signature: v.sign, received_lines, receive_note: v.note || null }).eq('id', rcv.id)
+    if (error && /column|schema cache/i.test(error.message)) {
+      // ฐานข้อมูลยังไม่มีคอลัมน์ลายเซ็น — บันทึกการเซ็นรับแบบเดิมไปก่อน
+      const r2 = await supabase.from('transfer_books').update(base).eq('id', rcv.id)
+      error = r2.error
+      if (!error) toast('เซ็นรับแล้ว แต่ยังเก็บลายเซ็นไม่ได้ — ให้แอดมินรัน supabase/migration_book_signature.sql', true)
+    } else if (!error) toast('เซ็นรับ ' + rcv.ref_no + ' แล้ว')
     if (error) { toast('เซ็นรับไม่สำเร็จ: ' + error.message, true); return }
-    toast('เซ็นรับ ' + rcv.ref_no + ' แล้ว'); setRcv(null); load()
+    setRcv(null); load()
   }
 
   return (
@@ -119,12 +129,12 @@ export default function BookPanel({ barId, canWrite, parGroups, onHand }: Props)
                       <td data-l="สถานะ">
                         {b.status === 'booked'
                           ? <><span className="bk-pill bad"><i />ยังไม่เซ็นรับ (ค้างสะสม)</span>{risk && <small className="bk-risk">เสี่ยงสต็อกเกิน Max</small>}</>
-                          : <><span className="bk-pill ok"><i />เซ็นรับแล้ว</span><small>โดย {b.received_by}{b.received_at ? ` (${stamp(b.received_at)})` : ''}</small></>}
+                          : <><span className="bk-pill ok"><i />เซ็นรับแล้ว</span><small>โดย {b.received_by}{b.received_at ? ` (${stamp(b.received_at)})` : ''}</small>{b.received_lines?.some((l) => l.recv !== l.sent) && <small className="bk-risk">รับไม่ตรงใบ</small>}</>}
                       </td>
                       <td className="r bk-act">
                         {b.status === 'booked'
                           ? <button className="btn btn-primary" disabled={!canWrite} onClick={() => setRcv(b)}><Icon name="check" size={15} /> เซ็นรับของ</button>
-                          : <span className="bk-done"><Icon name="check" size={15} /> เซ็นรับแล้ว</span>}
+                          : <button className="bk-done bk-view" onClick={() => setView(b)} title="ดูรายละเอียดการเซ็นรับ"><Icon name="check" size={15} /> เซ็นรับแล้ว{b.signature ? ' · ดูลายเซ็น' : ''}</button>}
                       </td>
                     </tr>
                   )
@@ -138,11 +148,13 @@ export default function BookPanel({ barId, canWrite, parGroups, onHand }: Props)
 
       {gen && <GenerateModal barId={barId} pars={pars} books={books || []} onClose={() => setGen(false)} onDone={() => { setGen(false); load() }} />}
 
-      {rcv && (
-        <Modal title="เซ็นรับของ" onClose={() => setRcv(null)} footer={<><button className="btn btn-ghost" onClick={() => setRcv(null)}>ยกเลิก</button><button className="btn btn-primary" onClick={receive}><Icon name="check" size={15} /> ยืนยันเซ็นรับ</button></>}>
-          <p style={{ marginTop: 0 }}>ยืนยันว่าบาร์ได้รับของตามใบ <b>{rcv.ref_no}</b> ครบตามรายการนี้แล้ว</p>
-          <ul className="bk-conf">{rcv.lines.map((l, i) => <li key={i}><span>{l.name}</span><b>{l.qty} {l.unit}</b></li>)}</ul>
-          <p className="bk-note">ผู้เซ็นรับ: {profile?.full_name || profile?.username} · เซ็นรับแล้วแก้ไขไม่ได้</p>
+      {rcv && <ReceiveModal book={rcv} defName={profile?.full_name || profile?.username || ''} onClose={() => setRcv(null)} onSave={receive} />}
+      {view && (
+        <Modal title={'ใบ ' + view.ref_no + ' · เซ็นรับแล้ว'} onClose={() => setView(null)} footer={<button className="btn btn-ghost" onClick={() => setView(null)}>ปิด</button>}>
+          <ul className="bk-conf">{view.lines.map((l, i) => { const r = view.received_lines?.find((x) => x.code === l.code); return <li key={i}><span>{l.name}</span><b>{r && r.recv !== l.qty ? <><s style={{ opacity: .55 }}>{l.qty}</s> → {r.recv}</> : l.qty} {l.unit}</b></li> })}</ul>
+          {view.receive_note && <p className="bk-note">หมายเหตุ: {view.receive_note}</p>}
+          {view.signature ? <div className="rc-sig"><img src={view.signature} alt="ลายเซ็นผู้รับของ" /></div> : <p className="bk-note">ใบนี้เซ็นรับก่อนมีระบบเก็บลายเซ็น</p>}
+          <p className="bk-note">ผู้เซ็นรับ: {view.received_by}{view.received_at ? ` · ${stamp(view.received_at)}` : ''}</p>
         </Modal>
       )}
     </section>
@@ -227,6 +239,49 @@ function GenerateModal({ barId, pars, books, onClose, onDone }: { barId: string;
           <p className="bk-note">หลัง Book ใบจะขึ้นสถานะ “ยังไม่เซ็นรับ” จนกว่าบาร์จะกดเซ็นรับของ · ระบบเทียบชื่อสินค้ากับ BAR REPORT ให้อัตโนมัติ ปรับเองได้</p>
         </>
       )}
+    </Modal>
+  )
+}
+
+/** เซ็นรับของ: ตรวจจำนวนที่รับจริงทีละรายการ + ชื่อผู้รับ + ลายเซ็น */
+function ReceiveModal({ book, defName, onClose, onSave }: { book: TransferBook; defName: string; onClose: () => void; onSave: (v: { name: string; recv: number[]; note: string; sign: string }) => Promise<void> }) {
+  const [name, setName] = useState(defName)
+  const [recv, setRecv] = useState<string[]>(book.lines.map((l) => String(l.qty)))
+  const [note, setNote] = useState('')
+  const [sign, setSign] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const nums = recv.map((x) => (x.trim() === '' ? NaN : Number(x)))
+  const bad = nums.some((n) => !Number.isFinite(n) || n < 0)
+  const diff = nums.some((n, i) => n !== book.lines[i].qty)
+  const ready = !bad && !!name.trim() && !!sign && (!diff || !!note.trim())
+  const why = !name.trim() ? 'กรอกชื่อผู้รับ' : bad ? 'จำนวนรับจริงไม่ถูกต้อง' : diff && !note.trim() ? 'จำนวนไม่ตรงใบ — ใส่หมายเหตุ' : !sign ? 'เซ็นชื่อในกรอบ' : ''
+  const go = async () => { setBusy(true); await onSave({ name: name.trim(), recv: nums, note: note.trim(), sign: sign! }); setBusy(false) }
+  return (
+    <Modal wide title="เซ็นรับของ" onClose={onClose} footer={<>
+      {why && <span className="rc-why">{why}</span>}
+      <button className="btn btn-ghost" onClick={onClose}>ยกเลิก</button>
+      <button className="btn btn-primary" disabled={!ready || busy} onClick={go}><Icon name="check" size={15} /> {busy ? 'กำลังบันทึก...' : 'ยืนยันเซ็นรับ'}</button>
+    </>}>
+      <div className="rc-head"><div><small>ใบ Book</small><b>{book.ref_no}</b></div><div><small>วันที่ Book</small><b>{dmy(book.book_date)}</b></div><div><small>จาก</small><b>{book.source || 'KAT Beverage Store'}</b></div></div>
+      <p className="rc-help">ตรวจของที่ได้รับจริงทีละรายการ — ถ้าตรงใบไม่ต้องแก้ตัวเลข</p>
+      <table className="rc-tbl">
+        <thead><tr><th>รายการ</th><th className="r">ตามใบ</th><th className="r">รับจริง</th><th /></tr></thead>
+        <tbody>{book.lines.map((l, i) => {
+          const n = nums[i]; const ok = n === l.qty
+          return (
+            <tr key={i} className={ok ? '' : 'diff'}>
+              <td>{l.name}</td>
+              <td className="r mono">{l.qty} <small>{l.unit}</small></td>
+              <td className="r"><input className="input rc-in" inputMode="decimal" value={recv[i]} onChange={(e) => setRecv(recv.map((x, k) => (k === i ? e.target.value : x)))} aria-label={'จำนวนรับจริง ' + l.name} /></td>
+              <td className="rc-st">{!Number.isFinite(n) ? '' : ok ? <span className="ok"><Icon name="check" size={14} />ตรง</span> : <span className="bad"><Icon name="alert" size={14} />{n < l.qty ? 'ขาด ' + round2(l.qty - n) : 'เกิน ' + round2(n - l.qty)}</span>}</td>
+            </tr>
+          )
+        })}</tbody>
+      </table>
+      {diff && <label className="rc-f"><span>หมายเหตุ (จำเป็นเมื่อจำนวนไม่ตรงใบ)</span><textarea className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น ของขาด 2 แพ็ค แจ้งคลังแล้ว" /></label>}
+      <label className="rc-f"><span>ชื่อผู้รับของ</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <SignPad onChange={setSign} />
+      <p className="bk-note">เซ็นรับแล้วแก้ไขไม่ได้ · ใบนี้จะเลิกนับเป็นยอดค้างสะสมเทียบ Par Stock (Max)</p>
     </Modal>
   )
 }

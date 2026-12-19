@@ -23,5 +23,6 @@ export interface BookLine { code: string; name: string; qty: number; unit: strin
 export interface TransferBook {
   id: string; bar_id: string; book_date: string; ref_no: string; source: string; requisition_batch: string | null
   lines: BookLine[]; status: 'booked' | 'received'; received_by: string | null; received_at: string | null
+  signature?: string | null; received_lines?: { code: string; name: string; sent: number; recv: number }[] | null; receive_note?: string | null
   created_by: string; created_at: string
 }
