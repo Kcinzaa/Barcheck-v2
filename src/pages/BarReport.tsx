@@ -15,28 +15,37 @@ const split = (oz: number, size: number): [number, number] => { const b = Math.f
 const ozOf = (btl: number | null | undefined, oz: number | null | undefined, size: number) => (btl || 0) * size + (oz || 0)
 
 type Save = 'idle' | 'saving' | 'saved' | 'error'
+type ParRow = { par_max: number | null; par_min: string }
 
 /**
- * BAR REPORT: ฟอร์มรายงานบาร์ประจำวันตามแบบกระดาษ (REV 1.01.2020) — กรอกในระบบได้เลย
- * Open ดึงจาก Closed ของรายงานวันก่อนหน้าให้อัตโนมัติ (แก้ได้) / Total และส่วนต่างคำนวณให้ / บันทึกอัตโนมัติ
+- BAR REPORT: ฟอร์มรายงานบาร์ประจำวันตามแบบกระดาษ (REV 1.01.2020) — กรอกในระบบได้เลย
+- Open ดึงจาก Closed ของรายงานวันก่อนหน้าให้อัตโนมัติ (แก้ได้) / Total และส่วนต่างคำนวณให้ / บันทึกอัตโนมัติ
  */
 export default function BarReport({ barId, date, canWrite }: { barId: string; date: string; canWrite: boolean }) {
   const { bars, profile } = useApp()
   const bar = bars.find((b) => b.id === barId)
+  const isCoconut = barId === 'coconut-bar'
   const [data, setData] = useState<ReportData>({})
+  const [parMap, setParMap] = useState<Record<string, ParRow>>({})
   const [reportBy, setReportBy] = useState('')
   const [loading, setLoading] = useState(true)
   const [save, setSave] = useState<Save>('idle')
   const dirty = useRef(false)
   const latest = useRef({ data, reportBy })
   latest.current = { data, reportBy }
+  const parTimer = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
 
   useEffect(() => {
     let live = true
-    Promise.all([
+    setLoading(true)
+    const reqs: any[] = [
       supabase.from('bar_reports').select('*').eq('bar_id', barId).eq('report_date', date),
       supabase.from('bar_reports').select('*').eq('bar_id', barId).lt('report_date', date).order('report_date', { ascending: false }).limit(1),
-    ]).then(([cur, prev]: any[]) => {
+    ]
+    if (isCoconut) {
+      reqs.push(supabase.from('bar_par_settings').select('item_code, par_max, par_min').eq('bar_id', barId))
+    }
+    Promise.all(reqs).then(([cur, prev, parRes]: any[]) => {
       if (!live) return
       const saved: ReportData = cur.data?.[0]?.rows || {}
       const merged: ReportData = { ...saved }
@@ -50,12 +59,21 @@ export default function BarReport({ barId, date, canWrite }: { barId: string; da
           if (b || o) merged[name] = { ob: b || null, oo: o || null }
         }
       }))
+      if (isCoconut && parRes?.data) {
+        const map: Record<string, ParRow> = {}
+        parRes.data.forEach((row: any) => {
+          map[row.item_code] = { par_max: row.par_max, par_min: row.par_min || '' }
+        })
+        setParMap(map)
+      } else {
+        setParMap({})
+      }
       setData(merged)
       setReportBy(cur.data?.[0]?.report_by || '')
       setLoading(false)
     })
     return () => { live = false }
-  }, [barId, date])
+  }, [barId, date, isCoconut])
 
   // บันทึกอัตโนมัติหลังหยุดพิมพ์ 1 วินาที
   useEffect(() => {
@@ -73,6 +91,24 @@ export default function BarReport({ barId, date, canWrite }: { barId: string; da
     }, 1000)
     return () => clearTimeout(t)
   }, [data, reportBy, canWrite, date, barId, profile])
+
+  // บันทึกค่า MaX / Min/ ของ Coconut Bar ลงตาราง bar_par_settings อัตโนมัติ
+  const editPar = (name: string, patch: Partial<ParRow>) => {
+    setSave('idle')
+    setParMap((prev) => {
+      const next: ParRow = { par_max: prev[name]?.par_max ?? null, par_min: prev[name]?.par_min ?? '', ...patch }
+      if (parTimer.current[name]) clearTimeout(parTimer.current[name])
+      parTimer.current[name] = setTimeout(async () => {
+        setSave('saving')
+        const { error } = await supabase.from('bar_par_settings').upsert(
+          [{ bar_id: barId, item_code: name, par_max: next.par_max, par_min: next.par_min || null }],
+          { onConflict: 'bar_id,item_code' },
+        )
+        if (error) { setSave('error'); console.error(error.message) } else setSave('saved')
+      }, 600)
+      return { ...prev, [name]: next }
+    })
+  }
 
   const edit = (name: string, patch: ReportRow) => {
     dirty.current = true; setSave('idle')
@@ -97,10 +133,28 @@ export default function BarReport({ barId, date, canWrite }: { barId: string; da
 
   const exportExcel = () => exportXlsx(fileName('BarReport', bar?.name, date), [{
     name: 'BAR REPORT',
-    cols: [{ header: 'หมวดหมู่', min: 16 }, { header: 'ITEM', min: 30 }, { header: 'Size OZ', fmt: 'qty' }, { header: 'Open Btl.', fmt: 'qty' }, { header: 'Open oz', fmt: 'qty' }, { header: 'Daily Store', fmt: 'qty' }, { header: 'Transfer In', fmt: 'qty' }, { header: 'Total Btl.', fmt: 'qty' }, { header: 'Total oz', fmt: 'qty' }, { header: 'Transfer Out', fmt: 'qty' }, { header: 'Total Btl. (หลังโอนออก)', fmt: 'qty' }, { header: 'Total oz (หลังโอนออก)', fmt: 'qty' }, { header: 'SALE', fmt: 'qty' }, { header: 'Closed Btl.', fmt: 'qty' }, { header: 'Closed oz', fmt: 'qty' }, { header: 'Remark', min: 20 }],
+    cols: [
+      { header: 'หมวดหมู่', min: 16 },
+      { header: 'ITEM', min: 30 },
+      ...(isCoconut ? [{ header: 'MaX', fmt: 'qty' as const }, { header: 'Min/', min: 8 }] : []),
+      { header: 'Size OZ', fmt: 'qty' },
+      { header: 'Open Btl.', fmt: 'qty' }, { header: 'Open oz', fmt: 'qty' },
+      { header: 'Daily Store', fmt: 'qty' }, { header: 'Transfer In', fmt: 'qty' },
+      { header: 'Total Btl.', fmt: 'qty' }, { header: 'Total oz', fmt: 'qty' },
+      { header: 'Transfer Out', fmt: 'qty' },
+      { header: 'Total Btl. (หลังโอนออก)', fmt: 'qty' }, { header: 'Total oz (หลังโอนออก)', fmt: 'qty' },
+      { header: 'SALE', fmt: 'qty' },
+      { header: 'Closed Btl.', fmt: 'qty' }, { header: 'Closed oz', fmt: 'qty' },
+      { header: 'Remark', min: 20 },
+    ],
     rows: REPORT_TEMPLATE.flatMap((g) => g.items.map(([name, size]) => {
       const r = data[name] || {}; const c = calc(name, size)
-      return [g.name, name, size, r.ob ?? null, r.oo ?? null, r.ds ?? null, r.ti ?? null, c.t1?.[0] ?? null, c.t1?.[1] ?? null, r.to ?? null, c.t2?.[0] ?? null, c.t2?.[1] ?? null, r.sale ?? null, r.cb ?? null, r.co ?? null, r.rm || '']
+      const p = parMap[name]
+      return [
+        g.name, name,
+        ...(isCoconut ? [p?.par_max ?? null, p?.par_min || ''] : []),
+        size, r.ob ?? null, r.oo ?? null, r.ds ?? null, r.ti ?? null, c.t1?.[0] ?? null, c.t1?.[1] ?? null, r.to ?? null, c.t2?.[0] ?? null, c.t2?.[1] ?? null, r.sale ?? null, r.cb ?? null, r.co ?? null, r.rm || '',
+      ]
     })),
   }])
 
@@ -113,6 +167,11 @@ export default function BarReport({ barId, date, canWrite }: { barId: string; da
     : save === 'saved' ? <span className="st-chip ok"><Icon name="check" size={13} /> บันทึกแล้ว</span>
     : save === 'error' ? <span className="st-chip bad">บันทึกไม่สำเร็จ — ตรวจอินเทอร์เน็ตแล้วแก้ช่องใดช่องหนึ่งเพื่อลองใหม่</span>
     : <span className="st-chip">{filled ? `กรอกแล้ว ${filled}/${total} รายการ` : 'กรอกได้เลย — ระบบบันทึกให้อัตโนมัติ'}</span>
+
+  const colWidths = isCoconut
+    ? [15, 4, 5, 4, 5, 5, 5.5, 5.5, 4.5, 4.5, 5.5, 4.5, 4.5, 6, 5.5, 5.5, 10.5]
+    : [17, 4, 5.5, 5.5, 6, 6, 5, 5, 6, 5, 5, 7, 6, 6, 10]
+  const totalCols = isCoconut ? 17 : 15
 
   return (
     <>
@@ -127,7 +186,7 @@ export default function BarReport({ barId, date, canWrite }: { barId: string; da
       <div className="br-sheet">
         <div className="br-head">
           <div className="br-logo"><Logo size={40} /><div><b>KATATHANI</b><span>PHUKET BEACH RESORT</span></div></div>
-          <h2 className="br-title">BAR REPORT</h2>
+          <h2 className="br-title">BAR REPORT{isCoconut ? ' Coconut Bar' : ''}</h2>
           <div className="br-meta">
             <div><span>DATE :</span><b>{thaiDate(date)}</b></div>
             <div><span>OUTLET :</span><b>{bar?.name}</b></div>
@@ -140,25 +199,41 @@ export default function BarReport({ barId, date, canWrite }: { barId: string; da
         {loading ? <div className="br-empty">กำลังโหลด...</div> : (
           <div className="br-scroll">
             <table className="br">
-              <colgroup>{[17, 4, 5.5, 5.5, 6, 6, 5, 5, 6, 5, 5, 7, 6, 6, 10].map((w, i) => <col key={i} style={{ width: w + '%' }} />)}</colgroup>
+              <colgroup>{colWidths.map((w, i) => <col key={i} style={{ width: w + '%' }} />)}</colgroup>
               <thead>
                 <tr>
-                  <th rowSpan={2} className="br-item">ITEM</th><th rowSpan={2}>Size<br />OZ</th>
+                  <th rowSpan={2} className="br-item">ITEM</th>
+                  {isCoconut && <th colSpan={2}>Open</th>}
+                  <th rowSpan={2}>Size<br />OZ</th>
                   <th colSpan={2}>Open</th><th rowSpan={2}>Daily<br />Store</th><th rowSpan={2}>Transfer<br />In</th>
                   <th colSpan={2}>Total</th><th rowSpan={2}>Transfer<br />Out</th><th colSpan={2}>Total</th>
                   <th rowSpan={2}>SALE</th><th colSpan={2}>Closed</th><th rowSpan={2} className="br-remark">Remark</th>
                 </tr>
-                <tr><th>Btl.</th><th>oz</th><th>Btl.</th><th>oz</th><th>Btl.</th><th>oz</th><th>Btl.</th><th>oz</th></tr>
+                <tr>
+                  {isCoconut && <><th>MaX</th><th>Min/</th></>}
+                  <th>Btl.</th><th>oz</th><th>Btl.</th><th>oz</th><th>Btl.</th><th>oz</th><th>Btl.</th><th>oz</th>
+                </tr>
               </thead>
               <tbody>
                 {REPORT_TEMPLATE.map((g) => [
-                  <tr key={'g' + g.name} className="br-cat"><td colSpan={15}>{g.name}</td></tr>,
+                  <tr key={'g' + g.name} className="br-cat"><td colSpan={totalCols}>{g.name}</td></tr>,
                   ...g.items.map(([name, size]) => {
                     const c = calc(name, size)
                     const r = data[name] || {}
+                    const p = parMap[name]
                     return (
                       <tr key={name}>
                         <td className="br-item">{name}</td>
+                        {isCoconut && (
+                          <>
+                            <td className="br-in">
+                              <input inputMode="decimal" value={show(p?.par_max)} onChange={(e) => editPar(name, { par_max: num(e.target.value) })} disabled={!canWrite} aria-label="max" />
+                            </td>
+                            <td className="br-in">
+                              <input className="br-text" value={p?.par_min || ''} onChange={(e) => editPar(name, { par_min: e.target.value })} disabled={!canWrite} aria-label="min" />
+                            </td>
+                          </>
+                        )}
                         <td>{size}</td>
                         {cell(name, 'ob')}{cell(name, 'oo')}{cell(name, 'ds')}{cell(name, 'ti')}
                         <td className="br-calc">{c.t1 ? show(c.t1[0]) : ''}</td><td className="br-calc">{c.t1 ? show(c.t1[1]) : ''}</td>
