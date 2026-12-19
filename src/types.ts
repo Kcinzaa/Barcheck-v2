@@ -17,3 +17,11 @@ export interface Barcheck {
   phys_qty: number | null; close_qty: number; created_by: string; created_at: string
 }
 export interface StockMovement { id: string; item_code: string; kind: 'receive' | 'writeoff' | 'adjust'; qty: number; note: string; created_by: string; created_at: string }
+
+/** Book / ใบเบิกรอเซ็นรับ (Booked Transfer) — lines.rep = ชื่อรายการใน BAR REPORT ที่ใช้เทียบ Par Stock (Max) */
+export interface BookLine { code: string; name: string; qty: number; unit: string; rep?: string }
+export interface TransferBook {
+  id: string; bar_id: string; book_date: string; ref_no: string; source: string; requisition_batch: string | null
+  lines: BookLine[]; status: 'booked' | 'received'; received_by: string | null; received_at: string | null
+  created_by: string; created_at: string
+}

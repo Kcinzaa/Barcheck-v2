@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Icon from '../components/Icon'
+import BookPanel from '../components/BookPanel'
 import { Logo } from '../components/ui'
 import { exportXlsx, fileName } from '../lib/excel'
 import { useApp } from '../lib/data'
@@ -138,6 +139,15 @@ export default function BarReport({ barId, date, canWrite }: { barId: string; da
     : save === 'error' ? <span className="st-chip bad">บันทึกไม่สำเร็จ — ตรวจอินเทอร์เน็ตแล้วแก้ช่องใดช่องหนึ่งเพื่อลองใหม่</span>
     : <span className="st-chip">{filled ? `กรอกแล้ว ${filled}/${total} รายการ` : 'กรอกได้เลย — ระบบบันทึกให้อัตโนมัติ'}</span>
 
+  /** สต็อกในบาร์ตอนนี้ (หน่วยขวด/ชิ้น): ถ้านับ Closed แล้วใช้ Closed ไม่งั้นใช้ Total − SALE — ใช้เทียบ Par Stock ในส่วน Book */
+  const onHand = (name: string): number | null => {
+    const it = groups.flatMap((g) => g.items).find((x) => x[0] === name); if (!it) return null
+    const size = it[1]; const r = data[name] || {}
+    if (r.cb != null || r.co != null) return round2(ozOf(r.cb, r.co, size) / size)
+    const c = calc(name, size)
+    return c.t2 ? round2((ozOf(c.t2[0], c.t2[1], size) - (r.sale || 0)) / size) : null
+  }
+
   const cols = par ? 17 : 15
   const widths = par ? [16, 3.5, 5, 4, 5, 5, 5.5, 5.5, 4.5, 4.5, 5, 4.5, 4.5, 5.5, 5, 5, 9] : [17, 4, 5.5, 5.5, 6, 6, 5, 5, 6, 5, 5, 7, 6, 6, 10]
 
@@ -242,6 +252,8 @@ export default function BarReport({ barId, date, canWrite }: { barId: string; da
         </div>
         <div className="br-sign"><div>ผู้จัดทำรายงาน<br /><br />____________________</div><div>ผู้ตรวจสอบ<br /><br />____________________</div></div>
       </div>
+
+      {!loading && <BookPanel barId={barId} canWrite={profile?.role !== 'supervisor'} parGroups={par ? groups : null} onHand={onHand} />}
     </>
   )
 }

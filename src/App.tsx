@@ -12,11 +12,13 @@ import { configured, demo, supabase } from './lib/supabase'
 import { shiftDate, thaiDate, todayBkk } from './lib/util'
 
 /** หน้าที่ใช้ "วันที่ทำงาน" กลาง (เลือกที่หัวหน้า) */
-const DATED = ['req', 'check', 'report', 'overview', 'compare', 'print']
+const DATED = ['req', 'check', 'report', 'produce', 'dashboard', 'overview', 'compare', 'print']
 import BarReport from './pages/BarReport'
 import Compare from './pages/Compare'
+import Dashboard from './pages/Dashboard'
 import Login from './pages/Login'
 import PrintDocs from './pages/PrintDocs'
+import ProduceReport from './pages/ProduceReport'
 import StaffBarcheck from './pages/StaffBarcheck'
 import StaffRequisition from './pages/StaffRequisition'
 import Stock from './pages/Stock'
@@ -153,8 +155,8 @@ export default function App() {
 
           {/* เลือกบาร์จากในหน้า (เฉพาะหน้าที่ทำงานกับบาร์) */}
           {cur.needsBar && (barId
-            ? <BarSwitcher bars={bars} value={barId} status={status} kind={cur.id as BarKind} onChange={chooseBar} />
-            : <div className="fill"><BarSwitcher bars={bars} value={barId} status={status} kind={cur.id as BarKind} onChange={chooseBar} /></div>)}
+            ? <BarSwitcher bars={bars} value={barId} status={status} kind={(cur.id === 'produce' ? 'report' : cur.id) as BarKind} onChange={chooseBar} />
+            : <div className="fill"><BarSwitcher bars={bars} value={barId} status={status} kind={(cur.id === 'produce' ? 'report' : cur.id) as BarKind} onChange={chooseBar} /></div>)}
 
           {!needBar && (
             <>
@@ -166,6 +168,8 @@ export default function App() {
                 </>
               )}
               {cur.id === 'report' && barId && <div className="fill"><BarReport key={barId + viewDate} barId={barId} date={viewDate} canWrite={canWriteDate && profile.role !== 'supervisor'} /></div>}
+              {cur.id === 'produce' && barId && <div className="fill"><ProduceReport key={'p' + barId + viewDate} barId={barId} date={viewDate} canWrite={canWriteDate && profile.role !== 'supervisor'} /></div>}
+              {cur.id === 'dashboard' && <div className="fill"><Dashboard date={viewDate} onOpen={(p, b) => { if (b) chooseBar(b); go(p) }} /></div>}
               {cur.id === 'overview' && <div className="fill"><Supervisor date={viewDate} setDate={setViewDate} /></div>}
               {cur.id === 'compare' && <div className="fill"><Compare date={viewDate} /></div>}
               {cur.id === 'stock' && <div className="fill"><Stock editable={profile.role === 'admin'} /></div>}

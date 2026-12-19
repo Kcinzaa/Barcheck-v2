@@ -54,8 +54,8 @@ class Query implements PromiseLike<any> {
   private one = false
   constructor(private t: string) {}
   upsert(rows: Row[], opts?: { onConflict?: string }) {
-    if (this.t === 'bar_reports') {
-      const u = me(); const t = (db.tables.bar_reports ||= [])
+    if (this.t === 'bar_reports' || this.t === 'produce_reports') {
+      const u = me(); const t = (db.tables[this.t] ||= [])
       if (!u || u.role === 'supervisor') return Promise.resolve(err('new row violates row-level security policy'))
       for (const r of rows) {
         if (u.role !== 'admin' && r.report_date !== today()) return Promise.resolve(err('new row violates row-level security policy'))
@@ -100,6 +100,11 @@ class Query implements PromiseLike<any> {
         return null
       }
       return role === 'admin' ? null : 'permission denied (staff ห้ามแก้ไข/ลบข้อมูลที่บันทึกแล้ว)'
+    }
+    if (t === 'transfer_books') {
+      if (role === 'admin') return null
+      if (role === 'staff' && (this.op === 'insert' || this.op === 'update')) return null
+      return 'permission denied'
     }
     if (t === 'stock_movements') {
       if (this.op === 'insert') return role === 'admin' ? null : 'new row violates row-level security policy'
