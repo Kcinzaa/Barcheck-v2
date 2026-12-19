@@ -22,7 +22,7 @@ const daysBetween = (a: string, b: string) => Math.max(0, Math.round((Date.parse
 const filledRow = (r: ReportRow['rows'][string]) => !!r && (r.sale != null || r.cb != null || r.co != null)
 const STATUS_LABEL: Record<Status, string> = { none: 'ยังไม่มีข้อมูล', nocheck: 'ยังไม่เช็คสต็อก', var: 'มียอดต่าง', ok: 'ปกติ' }
 /** สีโดนัท (ผ่าน validate_palette แล้ว) — ชิ้นที่ 6 ขึ้นไปรวมเป็น "อื่นๆ" */
-const SLICE_COLORS = ['#2a7fb8', '#e08a1e', '#2e9e82', '#8a6bc0', '#883832']
+const SLICE_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac']
 const OTHER_COLOR = '#b9ad9a'
 const pctDelta = (cur: number, prev: number) => (prev > 0 ? round2(((cur - prev) / prev) * 100) : null)
 
@@ -197,7 +197,7 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
       {/* ---------- แถบควบคุม ---------- */}
       <div className="dx-toolbar no-print">
         <div className="dx-tabs">{([['day', 'รายวัน'], ['week', 'รายสัปดาห์'], ['month', 'รายเดือน']] as const).map(([id, l]) => <button key={id} className={range === id ? 'on' : ''} onClick={() => setRange(id)}>{l}</button>)}</div>
-        <span className="dx-eyebrow"><Icon name="calendar" size={14} />{label}{loading && ' · กำลังโหลด...'}</span>
+        {(range !== 'day' || loading) && <span className="dx-eyebrow"><Icon name="calendar" size={14} />{range !== 'day' && label}{loading && ' · กำลังโหลด...'}</span>}
         <div className="dx-toolbar-r">
           <Select value={sel} onChange={setSel} minWidth={190} options={[{ value: 'ALL', label: 'ทุกบาร์' }, ...bars.map((x) => ({ value: x.id, label: x.name, sub: x.code }))]} />
           <button className="dx-btn" onClick={() => exportOverview(checks.filter((c) => inSel(c.bar_id)), reqs.filter((r) => inSel(r.bar_id)), byCode, barName, range === 'day' ? 'รายวัน' : range === 'week' ? '7วัน' : 'รายเดือน', range === 'month' ? date.slice(0, 7) : range === 'week' ? `${a}_${b}` : date)}><Icon name="download" size={15} />Excel</button>
@@ -503,7 +503,7 @@ function TrendChart({ data, current, onPick }: { data: { d: string; sales: numbe
     <div className="dash-trend">
       {!any && <div className="dash-trend-empty">ยังไม่มีข้อมูลใน 14 วันนี้</div>}
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="แนวโน้มยอดขายและมูลค่าใบเบิก 14 วัน" onMouseMove={(e) => setHi(idxAt(e))} onMouseLeave={() => setHi(null)} onClick={(e) => onPick(data[idxAt(e)].d)} style={{ cursor: 'pointer' }}>
-        <defs><linearGradient id="dxArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#883832" stopOpacity=".22" /><stop offset="1" stopColor="#883832" stopOpacity="0" /></linearGradient></defs>
+        <defs><linearGradient id="dxArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#0891a8" stopOpacity=".22" /><stop offset="1" stopColor="#0891a8" stopOpacity="0" /></linearGradient></defs>
         {[0, 1, 2, 3, 4].map((i) => (
           <g key={i}><line x1={L} x2={W - R} y1={y(step * i)} y2={y(step * i)} className="g" /><text x={L - 8} y={y(step * i) + 4} textAnchor="end" className="t">{step * i >= 1000 ? Math.round((step * i) / 1000) + 'k' : step * i}</text></g>
         ))}

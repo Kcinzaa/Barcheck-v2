@@ -4,6 +4,7 @@ import Icon from './components/Icon'
 import BarSwitcher, { type BarKind, type BarStatus } from './components/BarSwitcher'
 import DatePicker from './components/DatePicker'
 import Sheet from './components/Sheet'
+import { SkyArt } from './components/Art'
 import SideMenu from './components/SideMenu'
 import { ToastHost, toast } from './components/Toast'
 import { useApp } from './lib/data'
@@ -52,6 +53,7 @@ export default function App() {
   const [viewDate, setViewDate] = useState(todayBkk())
   const [pageSel, setPageSel] = useState<{ uid: string; page: string }>({ uid: '', page: '' })
   const [menuOpen, setMenuOpen] = useState(false)
+  const [userOpen, setUserOpen] = useState(false)
 
   useEffect(() => { const f = () => setTick((t) => t + 1); window.addEventListener('bc-refresh', f); return () => window.removeEventListener('bc-refresh', f) }, [])
 
@@ -128,13 +130,32 @@ export default function App() {
   return (
     <div className="app">
       <header className="bar-top no-print">
-        <div className="top-brand"><Logo size={38} /><div><b>Barcheck</b><span>KATATHANI PHUKET BEACH RESORT</span></div></div>
-        <button className="avatar" onClick={() => setMenuOpen(true)} aria-label="เมนูและบัญชีของฉัน">{firstLetter(profile.full_name)}</button>
+        <SkyArt />
+        <div className="top-brand"><Logo size={44} /><div><b>Barcheck</b><span>KATATHANI PHUKET BEACH RESORT</span></div></div>
+        <div className="top-date d-only"><Icon name="calendar" size={18} />{thaiDate(todayBkk())}</div>
+        <div className="top-user">
+          <button className="top-chip d-only" onClick={() => setUserOpen((v) => !v)} aria-haspopup="menu" aria-expanded={userOpen}>
+            <span className="avatar" aria-hidden>{firstLetter(profile.full_name)}</span>
+            <span className="top-user-info"><b>{profile.full_name}</b><span>{ROLE_LABEL[profile.role]}</span></span>
+            <Icon name="chevron" size={16} />
+          </button>
+          <button className="avatar m-only" onClick={() => setMenuOpen(true)} aria-label="เมนูและบัญชีของฉัน">{firstLetter(profile.full_name)}</button>
+          {userOpen && (
+            <>
+              <div className="top-pop-bg" onClick={() => setUserOpen(false)} />
+              <div className="top-pop" role="menu">
+                <div className="top-pop-who"><b>{profile.full_name}</b><span>{ROLE_LABEL[profile.role]} · @{profile.username}</span></div>
+                <button role="menuitem" onClick={() => { setUserOpen(false); changePassword() }}><Icon name="key" size={17} />เปลี่ยนรหัสผ่าน</button>
+                <button role="menuitem" className="danger" onClick={() => { setUserOpen(false); signOut() }}><Icon name="logout" size={17} />ออกจากระบบ</button>
+              </div>
+            </>
+          )}
+        </div>
       </header>
       {demo && <div className="demo-banner no-print">โหมดเดโม — ข้อมูลเก็บในเบราว์เซอร์นี้เท่านั้น ไม่ได้เชื่อมต่อ Supabase</div>}
 
       <div className="app-body">
-        <SideMenu pages={allowed} page={cur.id} onGo={go} name={profile.full_name} roleLabel={ROLE_LABEL[profile.role]} initial={firstLetter(profile.full_name)} onPassword={changePassword} onLogout={signOut} />
+        <SideMenu pages={allowed} page={cur.id} onGo={go} />
 
         <main className="app-main">
           <header className="ph no-print">
