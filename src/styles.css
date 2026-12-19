@@ -1412,3 +1412,4 @@ table.br th, table.br tr.br-cat td { background: #e6f1f7; }
 .gn-tag { display: inline-flex; align-items: center; gap: 4px; width: fit-content; font-size: 11.5px; font-weight: 700; padding: 1px 9px; border-radius: 999px; background: #e1f3e6; color: #2d7a3f; } .gn-tag.auto { background: #dff1f5; color: #0a7285; } .gn-tag.none { background: #eef3f6; color: var(--muted); }
 .gn-sum { margin-right: auto; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 @media (max-width: 700px) { .gn-top { grid-template-columns: 1fr; } .gn-line { grid-template-columns: minmax(0, 1fr) auto; } .gn-par { grid-column: 1 / -1; } }
+.sp-hint { font-size: 15px; } .sp-line { bottom: 18%; }
