@@ -995,7 +995,8 @@ table.br.br-par thead tr:nth-child(2) th { top: 26px; }
 table.br.br-par td.br-item, table.br.br-par th.br-item { min-width: 190px; }
 table.br.br-par tr.br-cat td { scroll-margin-top: 54px; text-align: left; padding-left: 10px; letter-spacing: 1px; }
 table.br tr.br-cat td small { margin-left: 10px; font-weight: 600; font-size: 11px; letter-spacing: 0; color: #7a6a52; }
-table.br td.br-par-c { color: #6a5d49; background: #fbf8f2; font-size: 12px; font-weight: 600; min-width: 34px; }
+table.br td.br-par-c { color: #6a5d49; background: #fbf8f2; font-size: 12px; font-weight: 600; min-width: 34px; white-space: nowrap; }
+table.br td.br-par-c.br-min { min-width: 54px; }
 table.br th.br-parh { background: #efe3cc; }
 table.br td.br-low { background: #f6c9c2; color: #a02a1e; font-weight: 800; }
 table.br tr.br-lowrow td.br-item { box-shadow: inset 3px 0 0 #c9382a; }

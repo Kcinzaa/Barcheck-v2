@@ -139,7 +139,7 @@ export default function BarReport({ barId, date, canWrite }: { barId: string; da
     : <span className="st-chip">{filled ? `กรอกแล้ว ${filled}/${total} รายการ` : 'กรอกได้เลย — ระบบบันทึกให้อัตโนมัติ'}</span>
 
   const cols = par ? 17 : 15
-  const widths = par ? [17, 3.5, 3.5, 4, 5, 5, 5.5, 5.5, 4.5, 4.5, 5, 4.5, 4.5, 5.5, 5, 5, 9] : [17, 4, 5.5, 5.5, 6, 6, 5, 5, 6, 5, 5, 7, 6, 6, 10]
+  const widths = par ? [16, 3.5, 5, 4, 5, 5, 5.5, 5.5, 4.5, 4.5, 5, 4.5, 4.5, 5.5, 5, 5, 9] : [17, 4, 5.5, 5.5, 6, 6, 5, 5, 6, 5, 5, 7, 6, 6, 10]
 
   return (
     <>
@@ -215,7 +215,7 @@ export default function BarReport({ barId, date, canWrite }: { barId: string; da
                     return (
                       <tr key={name} className={c.low ? 'br-lowrow' : undefined}>
                         <td className="br-item">{name}</td>
-                        {par && <><td className="br-par-c">{p?.max ?? ''}</td><td className={'br-par-c' + (c.low ? ' br-low' : '')} title={c.low ? 'Closed ต่ำกว่า Min — ควรเบิกเพิ่ม' : undefined}>{p?.min ?? ''}</td></>}
+                        {par && <><td className="br-par-c">{p?.max ?? ''}</td><td className={'br-par-c br-min' + (c.low ? ' br-low' : '')} title={c.low ? 'Closed ต่ำกว่า Min — ควรเบิกเพิ่ม' : undefined}>{p?.min != null ? (pcs ? p.min : p.min + '/oz') : ''}</td></>}
                         <td>{pcs ? '' : size}</td>
                         {cell(name, 'ob')}{cell(name, 'oo', pcs)}{cell(name, 'ds')}{cell(name, 'ti')}
                         <td className="br-calc">{c.t1 ? show(c.t1[0]) : ''}</td>{pcs ? <td className="br-na" /> : <td className="br-calc">{c.t1 ? show(c.t1[1]) : ''}</td>}
