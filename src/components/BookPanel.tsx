@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Icon from './Icon'
 import { Modal } from './ui'
+import Select from './Select'
 import SignPad from './SignPad'
 import { toast } from './Toast'
 import { useApp } from '../lib/data'
@@ -197,46 +198,44 @@ function GenerateModal({ barId, pars, books, onClose, onDone }: { barId: string;
     toast('Book ใบเบิกแล้ว — รอเซ็นรับ'); onDone()
   }
 
-  const byGrp = useMemo(() => { const m = new Map<string, typeof pars>(); pars.forEach((p) => m.set(p.grp, [...(m.get(p.grp) || []), p])); return [...m.entries()] }, [pars])
+  const parOpts = useMemo(() => [{ value: '', label: 'ไม่เทียบ Par' }, ...pars.map((p) => ({ value: p.name, label: p.name, sub: `${p.grp} · Max ${p.max}` }))], [pars])
+  const matched = lines.filter((l) => l.rep).length
+  const total = round2(lines.reduce((t, l) => t + l.qty, 0))
+  const pickOpts = batches.map((bt) => ({ value: bt[0].batch_id, label: bt[0].doc_no, sub: `${dmy(bt[0].req_date)} · ${bt.length} รายการ` }))
 
   return (
-    <Modal wide title="Book / Generate ใบเบิก" onClose={onClose} footer={<><button className="btn btn-ghost" onClick={onClose}>ยกเลิก</button><button className="btn btn-primary" disabled={!cur.length || busy} onClick={submit}><Icon name="check" size={15} /> Book ใบเบิกนี้</button></>}>
+    <Modal wide title="Book / Generate ใบเบิก" onClose={onClose} footer={<>
+      {cur.length > 0 && <span className="gn-sum">{cur.length} รายการ · รวม {total}{pars.length > 0 ? ` · จับคู่ Par ${matched}/${cur.length}` : ''}</span>}
+      <button className="btn btn-ghost" onClick={onClose}>ยกเลิก</button>
+      <button className="btn btn-primary" disabled={!cur.length || busy} onClick={submit}><Icon name="check" size={15} /> {busy ? 'กำลังบันทึก...' : 'Book ใบเบิกนี้'}</button>
+    </>}>
       {reqs === null ? <div className="bk-empty">กำลังโหลดใบเบิก...</div>
       : batches.length === 0 ? <div className="bk-empty">ไม่มีใบเบิกที่ยังไม่ได้ Book (ย้อนหลัง 14 วัน) — ส่งใบเบิกที่หน้า “เบิกของบาร์” ก่อน</div>
       : (
         <>
-          <div className="bk-form">
-            <label>เลือกใบเบิกที่ส่งแล้ว
-              <select value={pick} onChange={(e) => setPick(e.target.value)}>
-                {batches.map((b) => <option key={b[0].batch_id} value={b[0].batch_id}>{b[0].doc_no} · {dmy(b[0].req_date)} · {b.length} รายการ</option>)}
-              </select>
-            </label>
-            <label>Ref. No. (เลขใบเบิกจากระบบคลัง เช่น TR1226-131786)
-              <input value={ref} onChange={(e) => setRef(e.target.value)} placeholder={cur[0]?.doc_no} />
-            </label>
+          <div className="gn-top">
+            <div className="gn-f"><span><i>1</i>เลือกใบเบิกที่ส่งแล้ว</span><Select value={pick} onChange={setPick} options={pickOpts} minWidth={300} /></div>
+            <label className="gn-f"><span><i>2</i>Ref. No. จากระบบคลัง <small>เช่น TR1226-131786</small></span><input className="input" value={ref} onChange={(e) => setRef(e.target.value)} placeholder={cur[0]?.doc_no} /></label>
           </div>
-          <div className="bk-scroll">
-            <table className="bk-tbl bk-gen">
-              <thead><tr><th>รายการ</th><th className="r">จำนวน</th>{pars.length > 0 && <th>เทียบ Par ใน BAR REPORT</th>}</tr></thead>
-              <tbody>
-                {lines.map((l) => (
-                  <tr key={l.code}>
-                    <td>{l.name}<small className="bk-code">{l.code}</small></td>
-                    <td className="r bk-qty">{l.qty} {l.unit}</td>
-                    {pars.length > 0 && (
-                      <td>
-                        <select value={l.rep || ''} onChange={(e) => setRep((m) => ({ ...m, [l.code]: e.target.value }))}>
-                          <option value="">— ไม่เทียบ Par —</option>
-                          {byGrp.map(([g, ps]) => <optgroup key={g} label={g}>{ps.map((p) => <option key={p.name} value={p.name}>{p.name} (Max {p.max})</option>)}</optgroup>)}
-                        </select>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="gn-lines">
+            <div className="gn-lh"><span>3 · ตรวจรายการและจับคู่กับ BAR REPORT</span>{pars.length > 0 && <small>ระบบจับคู่ชื่อให้อัตโนมัติ — แก้ได้</small>}</div>
+            {lines.map((l) => {
+              const auto = !!l.rep && rep[l.code] === undefined
+              return (
+                <div className="gn-line" key={l.code}>
+                  <div className="gn-name"><b>{l.name}</b><small>{l.code}</small></div>
+                  <div className="gn-qty"><b>{l.qty}</b><small>{l.unit}</small></div>
+                  {pars.length > 0 && (
+                    <div className="gn-par">
+                      <Select value={l.rep || ''} onChange={(v) => setRep((m) => ({ ...m, [l.code]: v }))} options={parOpts} minWidth={300} placeholder="ไม่เทียบ Par" />
+                      {l.rep ? <span className={'gn-tag' + (auto ? ' auto' : '')}><Icon name="check" size={11} />{auto ? 'จับคู่อัตโนมัติ' : 'เลือกเอง'}</span> : <span className="gn-tag none">ไม่เทียบ Par</span>}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
           </div>
-          <p className="bk-note">หลัง Book ใบจะขึ้นสถานะ “ยังไม่เซ็นรับ” จนกว่าบาร์จะกดเซ็นรับของ · ระบบเทียบชื่อสินค้ากับ BAR REPORT ให้อัตโนมัติ ปรับเองได้</p>
+          <p className="bk-note">หลัง Book ใบจะขึ้นสถานะ “ยังไม่เซ็นรับ” จนกว่าบาร์จะกดเซ็นรับของ และถูกนับเป็นยอดค้างสะสมเทียบ Par Stock (Max)</p>
         </>
       )}
     </Modal>
