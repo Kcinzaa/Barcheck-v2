@@ -4,9 +4,9 @@ import { useApp } from '../lib/data'
 import { supabase } from '../lib/supabase'
 
 interface Log { id: string; at: string; user_id: string | null; tbl: string; row_key: string; action: 'insert' | 'update' | 'delete'; bar_id: string | null; changes: Record<string, [unknown, unknown]> }
-const TABLES: Record<string, string> = { items: 'สินค้าในคลัง', profiles: 'ผู้ใช้งาน', bar_reports: 'BAR REPORT', produce_reports: 'ผลไม้และวัตถุดิบสด', requisitions: 'ใบเบิก', barchecks: 'เช็คสต็อก', transfer_books: 'Book / เซ็นรับ' }
+const TABLES: Record<string, string> = { items: 'สินค้าในคลัง', profiles: 'ผู้ใช้งาน', bar_reports: 'BAR REPORT', produce_reports: 'ผลไม้และวัตถุดิบสด', requisitions: 'ใบเบิก', barchecks: 'เช็คสต็อก', transfer_books: 'Book / เซ็นรับ', par_settings: 'Par' }
 const ACTION = { insert: 'เพิ่ม', update: 'แก้ไข', delete: 'ลบ' }
-const FIELDS: Record<string, string> = { name: 'ชื่อ', cost: 'ต้นทุน', price: 'ราคาขาย', unit: 'หน่วย', size: 'ขนาด', grp: 'หมวด', active: 'ใช้งาน', role: 'สิทธิ์', full_name: 'ชื่อ-นามสกุล', bar_id: 'บาร์', qty: 'จำนวน', status: 'สถานะ', received_by: 'ผู้รับ', phys_qty: 'นับจริง', close_qty: 'ยอดปิด', sale_qty: 'ขาย', spoil_qty: 'เสีย', report_by: 'ผู้รายงาน' }
+const FIELDS: Record<string, string> = { name: 'ชื่อ', cost: 'ต้นทุน', price: 'ราคาขาย', unit: 'หน่วย', size: 'ขนาด', grp: 'หมวด', active: 'ใช้งาน', role: 'สิทธิ์', full_name: 'ชื่อ-นามสกุล', bar_id: 'บาร์', qty: 'จำนวน', status: 'สถานะ', received_by: 'ผู้รับ', phys_qty: 'นับจริง', close_qty: 'ยอดปิด', sale_qty: 'ขาย', spoil_qty: 'เสีย', report_by: 'ผู้รายงาน', max: 'Par / Max', min: 'Min' }
 const ROW_FIELDS: Record<string, string> = { ob: 'เปิด(ขวด)', oo: 'เปิด(oz)', op: 'เปิด', ds: 'Daily Store', pu: 'ซื้อ', ti: 'รับโอน', to: 'โอนออก', sp: 'ทิ้ง', sale: 'ขาย', sa: 'ขาย', cb: 'คงเหลือ(ขวด)', co: 'คงเหลือ(oz)', cl: 'คงเหลือ', rm: 'หมายเหตุ' }
 
 const show = (v: unknown): string => {

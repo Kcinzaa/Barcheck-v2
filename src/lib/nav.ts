@@ -1,7 +1,7 @@
 import type { IconName } from '../components/Icon'
 import type { Role } from '../types'
 
-export type PageId = 'dashboard' | 'req' | 'check' | 'report' | 'produce' | 'compare' | 'cost' | 'history' | 'stock' | 'print' | 'users'
+export type PageId = 'dashboard' | 'req' | 'check' | 'report' | 'produce' | 'compare' | 'par' | 'cost' | 'history' | 'stock' | 'print' | 'users'
 export type NavGroup = 'work' | 'sup' | 'sys'
 
 export interface NavPage {
@@ -31,6 +31,7 @@ export const PAGES: NavPage[] = [
   { id: 'cost', label: 'ต้นทุนรายเดือน', short: 'ต้นทุน', sub: 'เทียบต้นทุน ยอดขาย ของเสีย และส่วนต่างของแต่ละบาร์', icon: 'chart', group: 'sup', roles: ['supervisor', 'admin'] },
   { id: 'stock', label: 'คลังสินค้า', short: 'คลัง', sub: '', icon: 'warehouse', group: 'sup', roles: ['supervisor', 'admin'] },
   { id: 'print', label: 'พิมพ์เอกสาร', short: 'พิมพ์', sub: '', icon: 'printer', group: 'sup', roles: ['supervisor', 'admin'] },
+  { id: 'par', label: 'ตั้งค่า Par', short: 'Par', sub: 'จำนวนที่แต่ละบาร์ควรมี ใช้กับ "เติมตาม Par" และการแจ้งเตือน', icon: 'layers', group: 'sys', roles: ['admin'] },
   { id: 'history', label: 'ประวัติการแก้ไข', short: 'ประวัติ', sub: 'ใครแก้อะไร เมื่อไหร่', icon: 'clock', group: 'sys', roles: ['supervisor', 'admin'] },
   { id: 'users', label: 'ผู้ใช้งาน / สำรองข้อมูล', short: 'ผู้ใช้', sub: '', icon: 'users', group: 'sys', roles: ['admin'] },
 ]

@@ -46,7 +46,7 @@ const err = (message: string) => ({ data: null, error: { message } })
 
 /** จำลอง trigger เก็บประวัติ (supabase/migration_round2.sql) */
 function audit(tbl: string, o: Row | null, n: Row | null) {
-  const skip = ['id', 'created_at', 'created_by', 'updated_at', 'signature', 'rows', ...(tbl === 'items' ? ['soh'] : [])]
+  const skip = ['id', ...(tbl === 'par_settings' ? ['bar_id', 'kind', 'item_key'] : []), 'created_at', 'created_by', 'updated_at', 'signature', 'rows', ...(tbl === 'items' ? ['soh'] : [])]
   const changes: Row = {}
   const add = (k: string, a: any, b: any) => { if (JSON.stringify(a ?? null) !== JSON.stringify(b ?? null)) changes[k] = [a ?? null, b ?? null] }
   Object.keys({ ...o, ...n }).filter((k) => !skip.includes(k)).forEach((k) => add(k, o?.[k], n?.[k]))
@@ -54,7 +54,7 @@ function audit(tbl: string, o: Row | null, n: Row | null) {
   if (!Object.keys(changes).length) return
   const r = (n || o)!
   const key = tbl === 'items' ? r.code : tbl === 'profiles' ? r.username : tbl === 'requisitions' ? `${r.doc_no} · ${r.item_code}`
-    : tbl === 'barchecks' ? `${r.check_date} · ${r.bar_id} · ${r.item_code}` : tbl === 'transfer_books' ? `${r.ref_no} · ${r.bar_id}` : `${r.report_date} · ${r.bar_id}`
+    : tbl === 'barchecks' ? `${r.check_date} · ${r.bar_id} · ${r.item_code}` : tbl === 'transfer_books' ? `${r.ref_no} · ${r.bar_id}` : tbl === 'par_settings' ? `${r.bar_id} · ${r.item_key}` : `${r.report_date} · ${r.bar_id}`
   const log = (db.tables.audit_log ||= [])
   const now = new Date().toISOString()
   const last = tbl.endsWith('_reports') && o ? log.find((x) => x.tbl === tbl && x.row_key === key && x.user_id === db.session && Date.now() - Date.parse(x.at) < 600000) : undefined
@@ -85,6 +85,15 @@ class Query implements PromiseLike<any> {
       void opts; save(); return Promise.resolve({ data: rows, error: null })
     }
     if (me()?.role !== 'admin') return Promise.resolve(err('permission denied'))
+    if (this.t === 'par_settings') {
+      const t = (db.tables[this.t] ||= [])
+      rows.forEach((r) => {
+        const i = t.findIndex((x) => x.bar_id === r.bar_id && x.kind === r.kind && x.item_key === r.item_key)
+        audit(this.t, i >= 0 ? t[i] : null, i >= 0 ? { ...t[i], ...r } : r)
+        if (i >= 0) Object.assign(t[i], r); else t.push({ id: uid(), ...r })
+      })
+      save(); return Promise.resolve({ data: rows, error: null })
+    }
     rows.forEach((r) => { const t = db.tables[this.t]; const i = t.findIndex((x) => x.code === r.code); if (i >= 0) Object.assign(t[i], r); else t.push({ active: true, ...r }) })
     save(); return Promise.resolve({ data: rows, error: null })
   }

@@ -65,7 +65,7 @@ export default function Users() {
   const backup = async () => {
     const out: Record<string, unknown> = { exported_at: new Date().toISOString() }
     const failed: string[] = []
-    for (const [t, key] of [['bars', 'id'], ['profiles', 'id'], ['items', 'code'], ['requisitions', 'id'], ['barchecks', 'id'], ['stock_movements', 'id'], ['bar_reports', 'id'], ['produce_reports', 'id'], ['transfer_books', 'id'], ['requisition_signatures', 'batch_id'], ['audit_log', 'id'], ['item_barcodes', 'barcode']]) {
+    for (const [t, key] of [['bars', 'id'], ['profiles', 'id'], ['items', 'code'], ['requisitions', 'id'], ['barchecks', 'id'], ['stock_movements', 'id'], ['bar_reports', 'id'], ['produce_reports', 'id'], ['transfer_books', 'id'], ['requisition_signatures', 'batch_id'], ['audit_log', 'id'], ['item_barcodes', 'barcode'], ['par_settings', 'id']]) {
       const r = await fetchRows(() => supabase.from(t).select('*').order(key))
       out[t] = r.data
       if (r.error) failed.push(t)

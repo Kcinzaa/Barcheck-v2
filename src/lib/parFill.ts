@@ -1,4 +1,4 @@
-import { PRODUCE_PAR } from './produceTemplate'
+import { producePar } from './par'
 import { formFor, isPcs, type ReportData, type ReportRow } from './reportTemplate'
 import { supabase } from './supabase'
 import { round2 } from './util'
@@ -52,7 +52,7 @@ export async function loadParLines(barId: string, barName: string, date: string,
   const lines: ParLine[] = []
   let uncounted = 0
 
-  const par = PRODUCE_PAR[barId] || {}
+  const par = producePar(barId)
   Object.entries(par).forEach(([code, target]) => {
     const it = active.find((i) => i.code === code); if (!it) return
     const rep = ((prod.data as any[]) || []).find((r) => r.rows?.[code]?.cl != null)
@@ -61,7 +61,7 @@ export async function loadParLines(barId: string, barName: string, date: string,
     if (have < target) lines.push({ key: code, label: it.name, have, target, need: round2(target - have), countDate: rep.report_date, codes: [code], byName: false })
   })
 
-  const form = formFor({ name: barName })
+  const form = formFor({ id: barId, name: barName })
   if (form.par) {
     const all = form.groups.flatMap((g) => g.items)
     const names = all.filter(([, , p]) => p?.max != null).map(([name]) => ({ name }))

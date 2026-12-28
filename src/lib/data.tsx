@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
+import { loadPars } from './par'
 import type { Bar, Item, Profile } from '../types'
 
 interface Ctx {
@@ -43,7 +44,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ])
       setProfile((p.data as Profile | null) || null)
       setBars((b.data as Bar[]) || [])
-      await reloadItems()
+      await Promise.all([reloadItems(), loadPars()])
       setLoading(false)
     })()
   }, [session, reloadItems])

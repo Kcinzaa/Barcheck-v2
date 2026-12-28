@@ -1,4 +1,5 @@
 import { COCONUT_TEMPLATE } from './coconutTemplate'
+import { overridesOf } from './par'
 
 /** Max = จำนวนสูงสุดที่ควรมีในบาร์ (ขวด/ชิ้น) · Min = ต่ำสุดก่อนต้องเบิก (oz สำหรับของที่มี Size, ชิ้นสำหรับเบียร์/น้ำอัดลม) */
 export interface ItemPar { max?: number; min?: number }
@@ -27,7 +28,22 @@ export const isPcs = (size: number) => size <= 1
 export interface ReportForm { groups: ReportGroup[]; /** มีคอลัมน์ Max / Min และการแจ้งเตือนของใกล้หมด */ par: boolean; title: string }
 
 /** เลือกแบบฟอร์มตามบาร์ — Coconut Bar ใช้แบบฟอร์มเต็ม (167 รายการ) บาร์อื่นใช้แบบเดิม */
-export function formFor(bar?: { name: string }): ReportForm {
+export function baseForm(bar?: { name: string }): ReportForm {
   if (bar && /coconut/i.test(bar.name)) return { groups: COCONUT_TEMPLATE, par: true, title: 'BAR REPORT' }
   return { groups: REPORT_TEMPLATE, par: false, title: 'BAR REPORT' }
+}
+
+/** แบบฟอร์มพร้อม Max/Min ที่แอดมินแก้ไว้ */
+export function formFor(bar?: { id: string; name: string }): ReportForm {
+  const form = baseForm(bar)
+  if (!bar || !form.par) return form
+  const over = overridesOf(bar.id, 'report')
+  if (!over.size) return form
+  return {
+    ...form,
+    groups: form.groups.map((g) => ({ ...g, items: g.items.map(([name, size, p]): ReportItem => {
+      const o = over.get(name)
+      return o ? [name, size, { max: o.max === null ? undefined : Number(o.max), min: o.min === null ? undefined : Number(o.min) }] : [name, size, p]
+    }) })),
+  }
 }

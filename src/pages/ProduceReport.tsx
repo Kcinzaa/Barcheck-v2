@@ -3,7 +3,8 @@ import Icon from '../components/Icon'
 import { Logo } from '../components/ui'
 import { exportXlsx, fileName } from '../lib/excel'
 import { useApp } from '../lib/data'
-import { PRODUCE_PAR, PRODUCE_TEMPLATE } from '../lib/produceTemplate'
+import { producePar } from '../lib/par'
+import { PRODUCE_TEMPLATE } from '../lib/produceTemplate'
 import { supabase } from '../lib/supabase'
 import { round2, thaiDate } from '../lib/util'
 
@@ -24,7 +25,7 @@ const NUMERIC = ['op', 'pu', 'ti', 'to', 'sp', 'sa', 'cl'] as const
 export default function ProduceReport({ barId, date, canWrite }: { barId: string; date: string; canWrite: boolean }) {
   const { bars, profile } = useApp()
   const bar = bars.find((b) => b.id === barId)
-  const par = PRODUCE_PAR[barId] || {}
+  const par = producePar(barId)
   const hasPar = Object.keys(par).length > 0
   const [data, setData] = useState<ProduceData>({})
   const [reportBy, setReportBy] = useState('')

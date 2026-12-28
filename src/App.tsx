@@ -20,6 +20,7 @@ import BarReport from './pages/BarReport'
 import Compare from './pages/Compare'
 import CostReport from './pages/CostReport'
 import History from './pages/History'
+import ParSettings from './pages/ParSettings'
 import Dashboard from './pages/Dashboard'
 import Login from './pages/Login'
 import PrintDocs from './pages/PrintDocs'
@@ -199,6 +200,7 @@ export default function App() {
               {cur.id === 'dashboard' && <div className="fill"><Dashboard date={viewDate} setDate={setViewDate} onOpen={(p, b) => { if (b) chooseBar(b); go(p) }} /></div>}
               {cur.id === 'compare' && <div className="fill"><Compare date={viewDate} /></div>}
               {cur.id === 'cost' && <div className="fill"><CostReport /></div>}
+              {cur.id === 'par' && profile.role === 'admin' && <div className="fill"><ParSettings /></div>}
               {cur.id === 'history' && <div className="fill"><History /></div>}
               {cur.id === 'stock' && <div className="fill"><Stock editable={profile.role === 'admin'} /></div>}
               {cur.id === 'print' && <div className="fill"><PrintDocs date={viewDate} /></div>}
