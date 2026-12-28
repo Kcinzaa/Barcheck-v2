@@ -63,7 +63,7 @@ export default function DetailModal({ bars, items, reqs, checks, barId, date, pe
                       {barId === 'ALL' && <td>{barName(c.bar_id)}</td>}
                       <td><b>{it.name}</b><div className="muted small">{it.code}</div></td>
                       <td className="r mono">{fmtQty(it, m.open)}</td><td className="r mono">{fmtQty(it, m.req)}</td>
-                      <td className="r mono">{fmtQty(it, m.spoil)}</td><td className="r mono">{m.sale}</td>
+                      <td className="r mono">{fmtQty(it, m.spoil)}{c.spoil_reason && <div className="muted small">{c.spoil_reason}</div>}</td><td className="r mono">{m.sale}</td>
                       <td className="r mono">{fmtQty(it, m.sysClose)}</td><td className="r mono">{c.phys_qty === null ? <span className="muted">ไม่ได้นับ</span> : fmtQty(it, m.close)}</td>
                       <td className={'r mono' + (m.variance < 0 ? ' neg-t' : '')}>{m.variance ? (m.variance > 0 ? '+' : '') + m.variance : '–'}</td>
                       <td className="r mono">{money(m.rev)}</td>

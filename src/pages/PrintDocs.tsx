@@ -26,6 +26,8 @@ export default function PrintDocs({ date }: { date: string }) {
 
   const [names, setNames] = useState<Map<string, string>>(new Map())
   useEffect(() => { supabase.from('profiles').select('id,full_name').then((r: any) => setNames(new Map((r.data || []).map((x: any) => [x.id, x.full_name])))) }, [])
+  const [signs, setSigns] = useState<Map<string, string>>(new Map())
+  useEffect(() => { supabase.from('requisition_signatures').select('*').eq('req_date', date).eq('bar_id', barId).then((r: any) => setSigns(new Map((r.data || []).map((x: any) => [x.batch_id, x.signature])))) }, [date, barId, reqs])
   const byCode = useMemo(() => new Map(items.map((i) => [i.code, i])), [items])
   const bar = bars.find((b) => b.id === barId)
   const batches = useMemo(() => { const m = new Map<string, Requisition[]>(); reqs.forEach((r) => m.set(r.batch_id, [...(m.get(r.batch_id) || []), r])); return [...m.values()] }, [reqs])
@@ -33,6 +35,7 @@ export default function PrintDocs({ date }: { date: string }) {
   useEffect(() => setBi(0), [barId, date])
   const cur = useMemo(() => (doc !== 'check' ? batches[bi] || [] : []), [doc, batches, bi])
   const docNo = doc !== 'check' ? (cur[0]?.doc_no || '-') : `CHK-${date.replace(/-/g, '')}-${bar?.code.replace('BAR-', '')}`
+  const sig = signs.get(cur[0]?.batch_id || '')
   const grouped = useMemo(() => {
     const g = new Map<string, Requisition[]>()
     cur.forEach((r) => { const k = byCode.get(r.item_code)?.grp || 'อื่นๆ'; g.set(k, [...(g.get(k) || []), r]) })
@@ -50,7 +53,7 @@ export default function PrintDocs({ date }: { date: string }) {
         </div>
       </div>
 
-      {doc === 'sr' && <StoreRequisition cur={cur} date={date} docNo={docNo} barName={bar?.name || ''} byCode={byCode} requester={names.get(cur[0]?.created_by) || ''} />}
+      {doc === 'sr' && <StoreRequisition cur={cur} date={date} docNo={docNo} barName={bar?.name || ''} sig={sig} byCode={byCode} requester={names.get(cur[0]?.created_by) || ''} />}
       <div className="paper" hidden={doc === 'sr'}>
         <div className="paper-head">
           <div><h2>KATATHANI PHUKET BEACH RESORT</h2><div>{doc === 'req' ? 'ใบเบิกสินค้า (Requisition)' : 'ใบสรุปเช็คสต็อกประจำวัน (Daily Bar Check)'}</div></div>
@@ -80,7 +83,7 @@ export default function PrintDocs({ date }: { date: string }) {
         )}
         <div className="sign">
           <div>ผู้ขอเบิก / ผู้นับ<br /><br />______________________<br />{doc === 'req' ? names.get(cur[0]?.created_by) || '' : ''}</div>
-          <div>ผู้อนุมัติ<br /><br />______________________<br />{cur[0]?.approver || ''}</div>
+          <div>ผู้อนุมัติ<br />{sig ? <img className="pf-ink" src={sig} alt="ลายเซ็นผู้อนุมัติ" /> : <br />}<br />______________________<br />{cur[0]?.approver || ''}</div>
           <div>ผู้จ่ายของ / ผู้ตรวจสอบ<br /><br />______________________<br />{cur[0]?.issuer || ''}</div>
         </div>
       </div>
@@ -93,7 +96,8 @@ const n2 = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, 
 const n3 = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 })
 
 /** ใบ Store Requisition รูปแบบเดียวกับที่พิมพ์จากระบบคลัง (KAT Beverage Store → ปลายทาง) — ช่อง Iss.QTY เว้นไว้ให้เขียนมือ */
-function StoreRequisition({ cur, date, docNo, barName, byCode, requester }: {
+function StoreRequisition({ cur, date, docNo, barName, byCode, requester, sig }: {
+  sig?: string
   cur: Requisition[]; date: string; docNo: string; barName: string; byCode: Map<string, Item>; requester: string
 }) {
   const rows = cur.map((r) => { const it = byCode.get(r.item_code); const ave = it?.cost || 0; return { r, it, ave, total: round2(r.qty * ave) } })
@@ -130,7 +134,7 @@ function StoreRequisition({ cur, date, docNo, barName, byCode, requester }: {
         <div><u>{requester}</u>Requested BY</div>
         <div><u>{cur[0]?.issuer || ''}</u>Issued BY</div>
         <div><u /> Received BY</div>
-        <div><u>{cur[0]?.approver || ''}</u>Approved BY</div>
+        <div>{sig && <img className="pf-ink" src={sig} alt="ลายเซ็นผู้อนุมัติ" />}<u>{cur[0]?.approver || ''}</u>Approved BY</div>
       </div>
     </div>
   )

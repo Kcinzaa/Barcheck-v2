@@ -1463,3 +1463,19 @@ table.br th, table.br tr.br-cat td { background: #e6f1f7; }
   @keyframes mo-drift { from { transform: translateX(-14px); } to { transform: translateX(22px); } }
 }
 @media screen and (prefers-reduced-motion: no-preference) { .auth-card { animation: mo-pop .55s cubic-bezier(.2,.8,.3,1) backwards; } }
+
+/* ===== เติมตาม Par · เซ็นอนุมัติ · เหตุผลของเสีย ===== */
+.pf-row { border-top: 1px solid var(--border); padding: 10px 0; }
+.pf-main { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.pf-main input { width: 20px; height: 20px; flex: none; }
+.pf-main > span { flex: 1; min-width: 0; display: grid; }
+.pf-main small { color: var(--muted, #64748b); } .pf-main em { color: #b45309; font-style: normal; }
+.pf-main strong { text-align: right; display: grid; font-size: 18px; }
+.pf-match { display: block; margin: 4px 0 0 32px; font-size: 13px; color: var(--muted, #64748b); }
+.pf-sign { margin-top: 14px; display: grid; gap: 8px; }
+.sp-reason { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; }
+.sp-reason button { border: 1px solid var(--border); background: #fff; border-radius: 999px; padding: 6px 12px; cursor: pointer; font: inherit; }
+.sp-reason button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.sp-reason.need > span { color: #b91c1c; font-weight: 600; }
+.sp-was { font-size: 13px; margin-top: 6px; color: var(--muted, #64748b); }
+.pf-ink { display: block; margin: 0 auto; height: 44px; max-width: 100%; object-fit: contain; }

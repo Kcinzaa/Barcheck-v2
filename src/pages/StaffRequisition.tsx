@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Icon from '../components/Icon'
 import ItemPickModal from '../components/ItemPickModal'
+import ParFillModal from '../components/ParFillModal'
+import SignPad from '../components/SignPad'
 import { Modal, Stepper } from '../components/ui'
 import { toast } from '../components/Toast'
 import { useApp } from '../lib/data'
@@ -16,13 +18,20 @@ export default function StaffRequisition({ barId, date, canWrite }: { barId: str
   const [approver, setApprover] = useState('')
   const [issuer, setIssuer] = useState('')
   const [picking, setPicking] = useState(false)
+  const [parFill, setParFill] = useState(false)
+  const [sign, setSign] = useState<string | null>(null)
+  const [signs, setSigns] = useState<Record<string, string>>({})
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
   const [fieldsOpen, setFieldsOpen] = useState(false)
 
   const loadSaved = useCallback(async () => {
     const { data } = await supabase.from('requisitions').select('*').eq('req_date', date).eq('bar_id', barId).order('created_at', { ascending: false })
-    setSaved((data as Requisition[]) || [])
+    const rows = (data as Requisition[]) || []
+    setSaved(rows)
+    // ลายเซ็นผู้อนุมัติ (ถ้ายังไม่ได้สร้างตาราง จะไม่มีข้อมูลและไม่กระทบใบเบิก)
+    const sg = await supabase.from('requisition_signatures').select('*').eq('req_date', date).eq('bar_id', barId)
+    setSigns(Object.fromEntries(((sg.data as { batch_id: string; signature: string }[]) || []).map((x) => [x.batch_id, x.signature])))
   }, [date, barId])
   useEffect(() => { loadSaved(); setDraft({}) }, [loadSaved])
 
@@ -53,6 +62,11 @@ export default function StaffRequisition({ barId, date, canWrite }: { barId: str
     setBusy(false)
     if (error) return toast('บันทึกไม่สำเร็จ: ' + error.message, true)
     toast(`ส่งใบเบิก ${nextDoc} (${lines.length} รายการ) เรียบร้อย`)
+    if (sign) {
+      const r = await supabase.from('requisition_signatures').insert({ batch_id: batch, req_date: date, bar_id: barId, signature: sign })
+      if (r.error) toast('ส่งใบเบิกแล้ว แต่เก็บลายเซ็นไม่ได้ — ให้แอดมินรัน supabase/migration_round1.sql', true)
+      setSign(null)
+    }
     window.dispatchEvent(new Event('bc-refresh'))
     setDraft({}); setConfirm(false); setApprover(''); setIssuer('')
     await Promise.all([loadSaved(), reloadItems()])
@@ -69,6 +83,7 @@ export default function StaffRequisition({ barId, date, canWrite }: { barId: str
         <div className="doc-title"><h3>ใบเบิกของ · <span>{bar?.name} ({bar?.code})</span></h3><span className="badge neutral">ฉบับร่าง</span></div>
         <div className="row d-only">
           <button className="btn btn-soft" onClick={() => setPicking(true)}><Icon name="plus" size={16} /> เลือกสินค้า</button>
+          <button className="btn btn-ghost" disabled={!canWrite} onClick={() => setParFill(true)}><Icon name="layers" size={16} /> เติมตาม Par</button>
           {lines.length > 0 && <button className="btn btn-ghost" onClick={() => setDraft({})}>ล้างรายการ</button>}
           <button className="btn btn-primary" disabled={!lines.length || !canWrite} onClick={() => setConfirm(true)}>ยืนยันการเบิก</button>
         </div>
@@ -149,6 +164,7 @@ export default function StaffRequisition({ barId, date, canWrite }: { barId: str
                 <span className="muted small">{new Date(b[0].created_at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น. · {b.length} รายการ · รวม {round2(b.reduce((s, r) => s + r.qty, 0))}{b[0].approver && ` · อนุมัติ: ${b[0].approver}`}{b[0].issuer && ` · จ่าย: ${b[0].issuer}`}</span>
                 <span className="badge ok">ยืนยันแล้ว</span>
               </summary>
+              {signs[b[0].batch_id] && <div className="rc-sig"><img src={signs[b[0].batch_id]} alt="ลายเซ็นผู้อนุมัติ" /></div>}
               <div className="list">
                 {b.map((r) => { const it = byCode.get(r.item_code); return (
                   <div className="list-row" key={r.id}><div><b>{it?.name || r.item_code}</b><div className="muted small">{r.item_code}</div></div><div className="qty-pill">{r.qty} <span>{it?.unit}</span></div></div>) })}
@@ -162,17 +178,22 @@ export default function StaffRequisition({ barId, date, canWrite }: { barId: str
 
       <div className="m-only m-actionbar no-print">
         <button className="btn btn-soft" onClick={() => setPicking(true)}><Icon name="plus" size={18} /> เลือกสินค้า</button>
+        <button className="btn btn-ghost m-clear" disabled={!canWrite} onClick={() => setParFill(true)} aria-label="เติมตาม Par">Par</button>
         {lines.length > 0 && <button className="btn btn-ghost m-clear" onClick={() => setDraft({})} aria-label="ล้างรายการ">ล้าง</button>}
         <button className="btn btn-primary" disabled={!lines.length || !canWrite} onClick={() => setConfirm(true)}>ยืนยันการเบิก{lines.length ? ' (' + lines.length + ')' : ''}</button>
       </div>
 
       {picking && <ItemPickModal title="เลือกสินค้าที่ต้องการเบิก" items={items} selected={draft} onSet={set} onClose={() => setPicking(false)} />}
 
+      {parFill && <ParFillModal barId={barId} barName={bar?.name || ''} date={date} items={items} draft={draft} onClose={() => setParFill(false)}
+        onFill={(add) => { setDraft((d) => ({ ...d, ...add })); setParFill(false); toast(`เติม ${Object.keys(add).length} รายการลงใบเบิกแล้ว — ตรวจแล้วกดยืนยัน`) }} />}
+
       {confirm && (
-        <Modal title={`ยืนยันส่งใบเบิก ${nextDoc}`} onClose={() => setConfirm(false)}
-          footer={<><button className="btn btn-ghost" onClick={() => setConfirm(false)}>กลับไปแก้ไข</button><button className="btn btn-primary" disabled={busy} onClick={submit}>{busy ? 'กำลังส่ง...' : 'ยืนยันส่งใบเบิก'}</button></>}>
+        <Modal title={`ยืนยันส่งใบเบิก ${nextDoc}`} onClose={() => { setConfirm(false); setSign(null) }}
+          footer={<><button className="btn btn-ghost" onClick={() => { setConfirm(false); setSign(null) }}>กลับไปแก้ไข</button><button className="btn btn-primary" disabled={busy} onClick={submit}>{busy ? 'กำลังส่ง...' : 'ยืนยันส่งใบเบิก'}</button></>}>
           <div className="notice"><Icon name="alert" size={16} /><span>เมื่อส่งแล้วจะ<b>แก้ไขหรือลบไม่ได้</b> และระบบจะตัดสต็อกคลังกลางทันที กรุณาตรวจสอบให้ถูกต้อง</span></div>
           <div className="muted small">{bar?.name} · {lines.length} รายการ · รวม {totalQty}{approver && ` · ผู้อนุมัติ ${approver}`}{issuer && ` · ผู้จ่ายของ ${issuer}`}</div>
+          <div className="pf-sign"><b>ลายเซ็นผู้อนุมัติ <small>(ไม่บังคับ)</small></b><SignPad onChange={setSign} height="clamp(160px, 26vh, 260px)" label={'ลงชื่อ ' + (approver || 'ผู้อนุมัติ')} /></div>
         </Modal>
       )}
     </>

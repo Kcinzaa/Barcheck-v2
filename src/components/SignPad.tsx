@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 /** ช่องเซ็นชื่อ (เมาส์/นิ้ว/ปากกา) — ส่งภาพ PNG (data URL) ออกทาง onChange, ล้างแล้วส่ง null */
-export default function SignPad({ onChange, height = 'clamp(220px, 38vh, 380px)' }: { onChange: (png: string | null) => void; height?: number | string }) {
+export default function SignPad({ onChange, height = 'clamp(220px, 38vh, 380px)', label = 'ลงชื่อผู้รับของ' }: { onChange: (png: string | null) => void; height?: number | string; label?: string }) {
   const cv = useRef<HTMLCanvasElement>(null)
   const drawing = useRef(false)
   const last = useRef<{ x: number; y: number } | null>(null)
@@ -48,7 +48,7 @@ export default function SignPad({ onChange, height = 'clamp(220px, 38vh, 380px)'
         {empty && <span className="sp-hint">เซ็นชื่อในกรอบนี้ (ใช้เมาส์ นิ้ว หรือปากกา)</span>}
         <i className="sp-line" />
       </div>
-      <div className="sp-foot"><span>ลงชื่อผู้รับของ</span><button type="button" className="dash-link" onClick={clear} disabled={empty}>ล้างลายเซ็น</button></div>
+      <div className="sp-foot"><span>{label}</span><button type="button" className="dash-link" onClick={clear} disabled={empty}>ล้างลายเซ็น</button></div>
     </div>
   )
 }

@@ -101,6 +101,10 @@ class Query implements PromiseLike<any> {
       }
       return role === 'admin' ? null : 'permission denied (staff ห้ามแก้ไข/ลบข้อมูลที่บันทึกแล้ว)'
     }
+    if (t === 'requisition_signatures') {
+      if (this.op === 'insert') return role === 'admin' || role === 'staff' ? null : 'new row violates row-level security policy'
+      return 'permission denied'
+    }
     if (t === 'transfer_books') {
       if (role === 'admin') return null
       if (role === 'staff' && (this.op === 'insert' || this.op === 'update')) return null

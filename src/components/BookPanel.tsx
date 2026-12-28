@@ -6,29 +6,13 @@ import SignPad from './SignPad'
 import { toast } from './Toast'
 import { useApp } from '../lib/data'
 import { supabase } from '../lib/supabase'
+import { suggest } from '../lib/parFill'
 import { round2, shiftDate, todayBkk } from '../lib/util'
 import type { ReportGroup } from '../lib/reportTemplate'
 import type { BookLine, Requisition, TransferBook } from '../types'
 
 const dmy = (d: string) => d.split('-').reverse().join('.')
 const stamp = (iso: string) => new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(/\//g, '.').replace(',', '')
-
-/* ---------- จับคู่ชื่อสินค้าในใบเบิก กับรายการใน BAR REPORT (เพื่อเทียบ Par Stock) ---------- */
-const GENERIC = new Set(['BS', 'BEER', 'SMALL', 'LARGE', 'ML', 'EACH', 'WATER', 'SOFT', 'DRINK', 'THE', 'BTL', 'CAN', 'BOTTLE', 'OZ'])
-const tokens = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]+/g, ' ').split(' ').filter((t) => t.length >= 2 && !/^\d+$/.test(t) && !/^\d+ML$/.test(t))
-function suggest(name: string, pars: { name: string }[]): string {
-  const t = tokens(name); let best = ''; let bestScore = 0
-  for (const p of pars) {
-    const pt = tokens(p.name)
-    // ขวดกับกระป๋องเป็นคนละรายการ
-    if ((t.includes('CAN') && pt.includes('BTL') && !pt.includes('CAN')) || (t.includes('BTL') && pt.includes('CAN') && !pt.includes('BTL'))) continue
-    const strong = pt.filter((x) => !GENERIC.has(x) && t.includes(x)).length
-    if (!strong) continue
-    const score = strong * 2 + pt.filter((x) => (x === 'BTL' || x === 'CAN') && t.includes(x)).length
-    if (score > bestScore) { best = p.name; bestScore = score }
-  }
-  return best
-}
 
 interface Props {
   barId: string

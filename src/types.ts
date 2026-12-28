@@ -14,7 +14,7 @@ export interface Requisition {
 export interface Barcheck {
   id: string; check_date: string; bar_id: string; item_code: string
   open_qty: number; req_qty: number; spoil_qty: number; sale_qty: number
-  phys_qty: number | null; close_qty: number; created_by: string; created_at: string
+  phys_qty: number | null; close_qty: number; spoil_reason?: string | null; created_by: string; created_at: string
 }
 export interface StockMovement { id: string; item_code: string; kind: 'receive' | 'writeoff' | 'adjust'; qty: number; note: string; created_by: string; created_at: string }
 

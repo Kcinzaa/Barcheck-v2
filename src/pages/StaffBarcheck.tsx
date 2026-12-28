@@ -8,7 +8,8 @@ import { supabase } from '../lib/supabase'
 import { fmtQty, metrics, money, round2, sizeOf, todayBkk } from '../lib/util'
 import type { Barcheck, Item, Requisition } from '../types'
 
-interface Entry { spoil: string; sale: string; physBtl: string; physOz: string }
+interface Entry { spoil: string; sale: string; physBtl: string; physOz: string; reason?: string }
+const REASONS = ['แตก', 'หมดอายุ', 'ชงผิด', 'แจกฟรี', 'โอนออก']
 const blank: Entry = { spoil: '', sale: '', physBtl: '', physOz: '' }
 const n = (s: string) => parseFloat(s) || 0
 
@@ -79,16 +80,26 @@ export default function StaffBarcheck({ barId, date, canWrite }: { barId: string
     (!varOnly || (() => { const m = done.get(it.code) ? metrics(it, done.get(it.code)!) : build(it).m; return m.sysClose < 0 || m.variance !== 0 })()))
   const shown = showAll ? shownAll.slice(0, 80) : shownAll
 
+  const noReason = pending.filter((it) => n(entries[it.code]?.spoil || '') > 0 && !entries[it.code]?.reason)
+
   const submit = async () => {
     const payload = pending.map((it) => {
       const { rec, m } = build(it)
-      return { check_date: date, bar_id: barId, item_code: it.code, ...rec, close_qty: m.close }
+      return { check_date: date, bar_id: barId, item_code: it.code, ...rec, close_qty: m.close, ...(rec.spoil_qty > 0 ? { spoil_reason: entries[it.code]?.reason } : {}) }
     })
+    if (noReason.length) return toast(`เลือกเหตุผลของช่องเสียให้ครบก่อน (${noReason.length} รายการ)`, true)
     setBusy(true)
-    const { error } = await supabase.from('barchecks').insert(payload)
+    let { error } = await supabase.from('barchecks').insert(payload)
+    let lostReason = false
+    if (error && /spoil_reason/i.test(error.message)) {
+      // ฐานข้อมูลยังไม่มีคอลัมน์เหตุผล — บันทึกผลเช็คแบบเดิมไปก่อน
+      error = (await supabase.from('barchecks').insert(payload.map(({ spoil_reason: _, ...x }) => x))).error
+      lostReason = !error
+    }
     setBusy(false)
     if (error) return toast('บันทึกไม่สำเร็จ: ' + error.message, true)
-    toast('บันทึกผลเช็คสต็อกเรียบร้อย')
+    if (lostReason) toast('บันทึกผลเช็คแล้ว แต่ยังเก็บเหตุผลของเสียไม่ได้ — ให้แอดมินรัน supabase/migration_round1.sql', true)
+    else toast('บันทึกผลเช็คสต็อกเรียบร้อย')
     window.dispatchEvent(new Event('bc-refresh'))
     setEntries({}); setReview(false); setFilter('done')
     await load()
@@ -151,6 +162,7 @@ export default function StaffBarcheck({ barId, date, canWrite }: { barId: string
                 <div><span>ขาย</span><b>{m.sale}</b></div>
                 <div className="hl"><span>ในระบบ</span><b>{fmtQty(it, m.sysClose)}</b></div>
               </div>
+              {locked?.spoil_reason && <div className="sp-was">เหตุผลของเสีย: {locked.spoil_reason}</div>}
               {locked ? (
                 <div className="stat-row result">
                   <div><span>นับจริง</span><b>{view.hasPhys ? fmtQty(it, m.close) : 'ไม่ได้นับ'}</b></div>
@@ -158,12 +170,20 @@ export default function StaffBarcheck({ barId, date, canWrite }: { barId: string
                   <div><span>ยอดขาย ฿</span><b>{money(m.rev)}</b></div>
                 </div>
               ) : (
+                <>
                 <div className="inputs">
                   <label>เสีย/โอนออก ({it.unit})<input type="number" inputMode="decimal" step="any" min="0" value={e.spoil} onChange={(x) => set(it.code, { spoil: x.target.value })} /></label>
                   <label>ขาย POS ({pour ? 'oz' : it.unit})<input type="number" inputMode="decimal" step="any" min="0" value={e.sale} onChange={(x) => set(it.code, { sale: x.target.value })} /></label>
                   <label>นับจริง ({pour ? 'ขวด' : it.unit})<input className="strong" type="number" inputMode="decimal" step="any" min="0" value={e.physBtl} onChange={(x) => set(it.code, { physBtl: x.target.value })} /></label>
                   {pour && <label>นับจริง (oz)<input className="strong" type="number" inputMode="decimal" step="any" min="0" value={e.physOz} onChange={(x) => set(it.code, { physOz: x.target.value })} /></label>}
                 </div>
+                {n(e.spoil) > 0 && (
+                  <div className={'sp-reason' + (e.reason ? '' : ' need')} role="group" aria-label="เหตุผลของเสีย">
+                    <span>เหตุผล{!e.reason && ' (เลือก 1 ข้อ)'}</span>
+                    {REASONS.map((x) => <button type="button" key={x} className={e.reason === x ? 'on' : ''} aria-pressed={e.reason === x} onClick={() => set(it.code, { reason: x })}>{x}</button>)}
+                  </div>
+                )}
+                </>
               )}
             </div>
           )
@@ -173,7 +193,7 @@ export default function StaffBarcheck({ barId, date, canWrite }: { barId: string
       {pending.length > 0 && (
         <div className="cart-bar">
           <div><b>{counted}/{pending.length}</b><span className="muted"> นับแล้ว</span></div>
-          <button className="btn btn-primary" disabled={!canWrite} onClick={() => setReview(true)}>ตรวจสอบและส่งผลเช็ค →</button>
+          <button className="btn btn-primary" disabled={!canWrite} onClick={() => noReason.length ? toast(`เลือกเหตุผลของช่องเสียให้ครบก่อน (${noReason[0].name})`, true) : setReview(true)}>ตรวจสอบและส่งผลเช็ค →</button>
         </div>
       )}
 
@@ -184,7 +204,7 @@ export default function StaffBarcheck({ barId, date, canWrite }: { barId: string
           <div className="list">
             {reviewRows.map(({ it, m, hasPhys }) => (
               <div className="list-row" key={it.code}>
-                <div><b>{it.name}</b><div className="muted small">ระบบ {fmtQty(it, m.sysClose)} → ปิด {fmtQty(it, m.close)}</div></div>
+                <div><b>{it.name}</b><div className="muted small">ระบบ {fmtQty(it, m.sysClose)} → ปิด {fmtQty(it, m.close)}{m.spoil > 0 && ` · เสีย ${fmtQty(it, m.spoil)} (${entries[it.code]?.reason})`}</div></div>
                 {hasPhys ? (m.variance ? <span className="badge warn">ต่าง {m.variance > 0 ? '+' : ''}{m.variance}</span> : <span className="badge ok">ตรง</span>) : <span className="badge neutral">ไม่ได้นับ</span>}
               </div>
             ))}
