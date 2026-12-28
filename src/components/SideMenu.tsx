@@ -11,11 +11,13 @@ export default function SideMenu({ pages, page, onGo }: { pages: NavPage[]; page
         {groups.map((g) => (
           <div className="nv-group" key={g}>
             <div className="nv-label">{GROUP_LABEL[g]}</div>
-            {pages.filter((p) => p.group === g).map((p) => (
-              <button key={p.id} className={'nv-item' + (p.id === page ? ' on' : '')} onClick={() => onGo(p.id)} aria-current={p.id === page ? 'page' : undefined}>
-                <Icon name={p.icon} size={20} /><span>{p.label}</span>
-              </button>
-            ))}
+            <div className="nv-grid">
+              {pages.filter((p) => p.group === g).map((p) => (
+                <button key={p.id} className={'nv-item' + (p.id === page ? ' on' : '')} onClick={() => onGo(p.id)} title={p.label} aria-label={p.label} aria-current={p.id === page ? 'page' : undefined}>
+                  <Icon name={p.icon} size={22} /><span>{p.short}</span>
+                </button>
+              ))}
+            </div>
           </div>
         ))}
       </nav>

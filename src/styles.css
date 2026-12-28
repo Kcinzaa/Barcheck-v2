@@ -1501,3 +1501,20 @@ table.br th, table.br tr.br-cat td { background: #e6f1f7; }
 .sc-video { width: 100%; max-height: 50vh; border-radius: 14px; background: #000; object-fit: cover; }
 .sc-type { display: flex; gap: 8px; margin-top: 10px; } .sc-type .input { flex: 1; min-width: 0; }
 .sc-new { display: grid; gap: 12px; min-height: 340px; align-content: start; }
+
+/* ===== เมนูซ้ายแบบการ์ด 2 คอลัมน์ — เห็นครบในจอเดียว ไม่มีแถบเลื่อน ===== */
+.nv { overflow: hidden; }
+.nv-nav { min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
+.nv-nav::-webkit-scrollbar { display: none; }
+.nv-label { display: flex; align-items: center; gap: 8px; padding: clamp(6px, 1.6vh, 16px) 4px clamp(4px, .8vh, 8px); }
+.nv-label::after { content: ''; flex: 1; height: 1px; background: rgba(61,130,150,.18); }
+.nv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(5px, 1vh, 9px); }
+.nv-item { flex-direction: column; justify-content: center; gap: clamp(1px, .6vh, 5px); min-width: 0; min-height: clamp(48px, calc((100vh - 230px) / 7.6), 76px); margin: 0; padding: 4px; text-align: center; font-size: 13px; line-height: 1.35; background: rgba(255,255,255,.72); border: 1px solid #fff; box-shadow: 0 4px 12px -8px rgba(20,90,120,.45); }
+.nv-item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nv-item:last-child:nth-child(odd) { grid-column: 1 / -1; flex-direction: row; gap: 10px; }
+.nv-item:hover { background: #fff; }
+.nv-item.on { border-color: transparent; }
+.nv-item.on::after { position: absolute; top: 4px; right: 8px; margin: 0; font-size: 10px; }
+@media screen and (prefers-reduced-motion: no-preference) { .nv-item:hover:not(.on) { transform: translateY(-2px); } }
+@media (max-height: 999px) { .nv-foot .resort-art { display: none; } }
+@media (max-height: 759px) { .nv-foot { display: none; } }
