@@ -40,9 +40,11 @@ export function SkyArt() {
       </defs>
       <rect width="1200" height="96" fill="url(#skyg)" />
       <rect y="74" width="1200" height="22" fill="url(#seag)" />
-      <Cloud x={150} y={30} s={1.1} /><Cloud x={420} y={18} s={0.8} o={0.7} /><Cloud x={840} y={26} s={1.2} /><Cloud x={1050} y={14} s={0.7} o={0.7} />
-      <Palm x={500} y={112} h={104} lean={-16} scale={1} />
-      <Palm x={552} y={112} h={78} lean={14} scale={0.8} flip />
+      <g className="mo-cloud"><Cloud x={150} y={30} s={1.1} /><Cloud x={420} y={18} s={0.8} o={0.7} /><Cloud x={840} y={26} s={1.2} /><Cloud x={1050} y={14} s={0.7} o={0.7} /></g>
+      <g className="mo-palm">
+        <Palm x={500} y={112} h={104} lean={-16} scale={1} />
+        <Palm x={552} y={112} h={78} lean={14} scale={0.8} flip />
+      </g>
     </svg>
   )
 }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import Icon, { type IconName } from '../components/Icon'
+import CountUp from '../components/CountUp'
 import DetailModal from '../components/DetailModal'
 import DatePicker from '../components/DatePicker'
 import Select from '../components/Select'
@@ -418,7 +419,7 @@ function Kpi({ icon, tint, label, value, unit, sub, note, delta, prevWord, progr
       <span className="dk-ico"><Icon name={icon} size={22} /></span>
       <div className="dk-body">
         <span className="dk-l">{label}</span>
-        <b>{value}{unit && <small className="u"> {unit}</small>}</b>
+        <b><CountUp value={value} />{unit && <small className="u"> {unit}</small>}</b>
         {progress !== undefined && <div className="dk-prog"><i><u style={{ width: `${progress}%` }} /></i><em>{Math.round(progress)}%</em></div>}
         {delta !== undefined && (delta === null
           ? <small className="dk-sub">{note || `ยังไม่มีข้อมูล${prevWord || ''}เทียบ`}</small>
@@ -507,7 +508,7 @@ function TrendChart({ data, current, onPick }: { data: { d: string; sales: numbe
         {data.map((d, i) => (i % 2 === 1 || i === data.length - 1) && <text key={d.d} x={x(i)} y={H - 7} textAnchor="middle" className={'t' + (d.d === current ? ' cur' : '')}>{d.d.slice(8)}/{d.d.slice(5, 7)}</text>)}
         {ci >= 0 && <line x1={x(ci)} x2={x(ci)} y1={T} y2={H - B} className="curline" />}
         <path d={`${path('sales')} L${x(data.length - 1)},${y(0)} L${x(0)},${y(0)} Z`} fill="url(#dxArea)" />
-        <path d={path('req')} className="ln s2" /><path d={path('sales')} className="ln s1" />
+        <path key={'r' + path('req')} d={path('req')} pathLength={1} className="ln s2" /><path key={'s' + path('sales')} d={path('sales')} pathLength={1} className="ln s1" />
         {h && hi !== null && <line x1={x(hi)} x2={x(hi)} y1={T} y2={H - B} className="cross" />}
         {h && hi !== null && <><circle cx={x(hi)} cy={y(h.req)} r="4.5" className="dot s2" /><circle cx={x(hi)} cy={y(h.sales)} r="4.5" className="dot s1" /></>}
       </svg>
