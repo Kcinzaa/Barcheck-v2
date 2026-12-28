@@ -1,0 +1,90 @@
+// Edge Function: line-alerts — ส่งสรุปงานค้างประจำวันเข้ากลุ่ม LINE
+// 1) รับ webhook จาก LINE: เมื่อเชิญบัญชีเข้ากลุ่ม จะจำรหัสกลุ่มไว้ (เอาออกจากกลุ่มก็ลืม)
+// 2) ถูกเรียกจากตัวตั้งเวลาใน Supabase (มีรหัส x-cron-key) แล้วส่งสรุปเข้ากลุ่มที่จำไว้
+//
+// วิธีติดตั้ง: Edge Functions → Deploy a new function → Via Editor → ตั้งชื่อ line-alerts → วางโค้ดทั้งไฟล์ → Deploy
+//   ฟังก์ชัน → Settings → ปิด "Verify JWT" (โค้ดตรวจผู้เรียกเองด้วยลายเซ็นของ LINE หรือรหัส cron)
+//   Edge Functions → Secrets → เพิ่ม LINE_TOKEN, LINE_CHANNEL_SECRET, CRON_KEY
+//   (ถ้าขึ้นว่าขาดคีย์ฐานข้อมูล เพิ่ม SECRET_KEY เหมือนฟังก์ชัน admin-users)
+import { createClient } from 'jsr:@supabase/supabase-js@2'
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+
+async function line(path: string, body: unknown) {
+  const res = await fetch('https://api.line.me/v2/bot/message/' + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + Deno.env.get('LINE_TOKEN') },
+    body: JSON.stringify(body),
+  })
+  return res.ok ? '' : `LINE ${res.status}: ${await res.text()}`
+}
+
+/** ตรวจว่า webhook มาจาก LINE จริง (HMAC-SHA256 ของเนื้อหาด้วย channel secret) */
+async function fromLine(raw: string, signature: string) {
+  const secret = Deno.env.get('LINE_CHANNEL_SECRET')
+  if (!secret) return false
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'])
+  try {
+    return await crypto.subtle.verify('HMAC', key, Uint8Array.from(atob(signature), (c) => c.charCodeAt(0)), new TextEncoder().encode(raw))
+  } catch { return false }
+}
+
+async function summary(db: any) {
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' })
+  const must = <T>(r: { error: { message: string } | null } & T) => { if (r.error) throw new Error(r.error.message); return r }
+  const bars = must<any>(await db.from('bars').select('id,name').order('sort')).data as { id: string; name: string }[]
+  // นับทีละบาร์ จะได้ไม่ติดเพดาน 1,000 แถว
+  const checked = await Promise.all(bars.map(async (b) => must<any>(await db.from('barchecks').select('id', { count: 'exact', head: true }).eq('bar_id', b.id).eq('check_date', today)).count || 0))
+  const todo = bars.filter((_, i) => !checked[i])
+  const books = must<any>(await db.from('transfer_books').select('bar_id').eq('status', 'booked')).data as { bar_id: string }[]
+  const out = must<any>(await db.from('items').select('code', { count: 'exact', head: true }).eq('active', true).lte('soh', 0)).count || 0
+  const low = must<any>(await db.from('items').select('code', { count: 'exact', head: true }).eq('active', true).gt('soh', 0).lt('soh', 10)).count || 0
+
+  const waiting = bars.map((b) => ({ b, n: books.filter((k) => k.bar_id === b.id).length })).filter((x) => x.n)
+  return [
+    `Barcheck สรุปวันที่ ${today.split('-').reverse().join('/')}`,
+    todo.length ? `\nยังไม่เช็คสต็อก ${todo.length} บาร์\n${todo.map((b) => '• ' + b.name).join('\n')}` : '\nเช็คสต็อกครบทุกบาร์แล้ว',
+    waiting.length ? `\nBook ค้างเซ็นรับ ${books.length} ใบ\n${waiting.map((x) => `• ${x.b.name} ${x.n} ใบ`).join('\n')}` : '\nไม่มี Book ค้างเซ็นรับ',
+    `\nคลังกลาง: หมด ${out} รายการ · ใกล้หมด ${low} รายการ`,
+  ].join('\n')
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405)
+  const url = Deno.env.get('SUPABASE_URL')
+  const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? Deno.env.get('SUPABASE_SECRET_KEY') ?? Deno.env.get('SECRET_KEY')
+  if (!url || !service) return json({ error: 'ไม่มี SECRET_KEY' }, 500)
+  const db = createClient(url, service)
+  const raw = await req.text()
+
+  const signature = req.headers.get('x-line-signature')
+  if (signature) {
+    if (!(await fromLine(raw, signature))) return json({ error: 'bad signature' }, 401)
+    for (const ev of JSON.parse(raw).events || []) {
+      const group = ev.source?.groupId
+      if (!group) continue
+      if (ev.type === 'leave') await db.from('line_targets').delete().eq('group_id', group)
+      // เข้ากลุ่ม หรือมีคนพิมพ์ "เชื่อมต่อ" (กรณีเชิญเข้ากลุ่มไว้ก่อนแล้ว)
+      else if (ev.type === 'join' || (ev.type === 'message' && ev.message?.text?.trim() === 'เชื่อมต่อ')) {
+        const { error } = await db.from('line_targets').upsert({ group_id: group })
+        const text = error ? 'เชื่อมต่อไม่สำเร็จ: ' + error.message : 'เชื่อมต่อ Barcheck แล้ว จะส่งสรุปงานค้างเข้ากลุ่มนี้ทุกวัน'
+        if (ev.replyToken) await line('reply', { replyToken: ev.replyToken, messages: [{ type: 'text', text }] })
+      }
+    }
+    return json({ ok: true })
+  }
+
+  const cron = Deno.env.get('CRON_KEY')
+  if (!cron || req.headers.get('x-cron-key') !== cron) return json({ error: 'unauthorized' }, 401)
+  try {
+    const { data: targets, error } = await db.from('line_targets').select('group_id')
+    if (error) throw new Error(error.message)
+    if (!targets?.length) return json({ error: 'ยังไม่มีกลุ่มที่เชื่อมต่อ' }, 409)
+    const text = await summary(db)
+    const failed: string[] = []
+    for (const t of targets) { const e = await line('push', { to: t.group_id, messages: [{ type: 'text', text }] }); if (e) failed.push(e) }
+    return failed.length ? json({ error: failed.join(' | ') }, 502) : json({ ok: true, groups: targets.length })
+  } catch (e) {
+    return json({ error: (e as Error).message }, 500)
+  }
+})
