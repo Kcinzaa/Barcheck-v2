@@ -1494,3 +1494,10 @@ table.br th, table.br tr.br-cat td { background: #e6f1f7; }
 .cr-kpis b { font-size: 22px; } .cr-kpis small, .cr-kpis span { color: var(--muted, #64748b); font-size: 13px; }
 .cr-title { margin: 18px 0 8px; }
 .bar-top .al + .top-user { margin-left: 10px; }
+
+/* ===== เน็ตหลุด · สแกนบาร์โค้ด ===== */
+.net-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 14px; background: #fef3c7; color: #92400e; font-size: 13px; font-weight: 600; }
+.net-fail { flex-basis: 100%; color: #b91c1c; }
+.sc-video { width: 100%; max-height: 50vh; border-radius: 14px; background: #000; object-fit: cover; }
+.sc-type { display: flex; gap: 8px; margin-top: 10px; } .sc-type .input { flex: 1; min-width: 0; }
+.sc-new { display: grid; gap: 12px; min-height: 340px; align-content: start; }

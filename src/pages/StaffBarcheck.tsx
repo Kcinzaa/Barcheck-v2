@@ -1,6 +1,8 @@
 import Icon from '../components/Icon'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import ItemPicker from '../components/ItemPicker'
+import ScanModal from '../components/ScanModal'
+import { insertChecks, isNetworkError, queueChecks, readOutbox } from '../lib/outbox'
 import { Chips, Modal, Segmented } from '../components/ui'
 import { toast } from '../components/Toast'
 import { useApp } from '../lib/data'
@@ -14,12 +16,17 @@ const blank: Entry = { spoil: '', sale: '', physBtl: '', physOz: '' }
 const n = (s: string) => parseFloat(s) || 0
 
 export default function StaffBarcheck({ barId, date, canWrite }: { barId: string; date: string; canWrite: boolean }) {
-  const { items } = useApp()
+  const { items, profile } = useApp()
+  const draftKey = `bc_draft_${profile?.id}_${barId}_${date}`
+  const readDraft = (): { entries: Record<string, Entry>; extra: string[] } => { try { return { entries: {}, extra: [], ...JSON.parse(localStorage.getItem(draftKey) || '{}') } } catch { return { entries: {}, extra: [] } } }
+  const [scan, setScan] = useState(false)
+  const [queued, setQueued] = useState<Set<string>>(new Set())
+  const [stale, setStale] = useState(false)
   const [prevClose, setPrevClose] = useState<Map<string, number>>(new Map())
   const [reqToday, setReqToday] = useState<Map<string, number>>(new Map())
   const [done, setDone] = useState<Map<string, Barcheck>>(new Map())
-  const [extra, setExtra] = useState<string[]>([])
-  const [entries, setEntries] = useState<Record<string, Entry>>({})
+  const [extra, setExtra] = useState<string[]>(() => readDraft().extra)
+  const [entries, setEntries] = useState<Record<string, Entry>>(() => readDraft().entries)
   const [filter, setFilter] = useState<'todo' | 'done' | 'all'>('todo')
   const [review, setReview] = useState(false)
   const [cat, setCat] = useState('ALL')
@@ -40,9 +47,22 @@ export default function StaffBarcheck({ barId, date, canWrite }: { barId: string
     const rq = new Map<string, number>()
     ;((req.data as Requisition[]) || []).forEach((r) => rq.set(r.item_code, (rq.get(r.item_code) || 0) + r.qty))
     setReqToday(rq)
-    setDone(new Map(((today.data as Barcheck[]) || []).map((r) => [r.item_code, r])))
+    // ชุดที่ยังรอส่ง (เน็ตหลุด) ให้ขึ้นเป็นล็อกไว้ จะได้ไม่ส่งซ้ำ
+    const waiting = readOutbox().flatMap((x) => x.rows).filter((r) => r.bar_id === barId && r.check_date === date)
+    setQueued(new Set(waiting.map((r) => r.item_code)))
+    setDone(new Map([...waiting.map((r) => ({ ...r, id: r.item_code, created_by: '', created_at: '' })), ...((today.data as Barcheck[]) || [])].map((r) => [r.item_code, r])))
+    setStale(!!(prev.error || req.error || today.error))
   }, [barId, date])
-  useEffect(() => { load(); setEntries({}); setExtra([]) }, [load])
+  useEffect(() => { load() }, [load])
+  // โหลดตัวอ่านบาร์โค้ดไว้ล่วงหน้า จะได้สแกนได้ตอนเน็ตหลุด
+  useEffect(() => { if (navigator.onLine) import('@zxing/browser').catch(() => {}) }, [])
+  useEffect(() => { window.addEventListener('bc-outbox', load); return () => window.removeEventListener('bc-outbox', load) }, [load])
+  // ตัวเลขที่กำลังนับไม่หายแม้ปิดหน้าหรือเน็ตหลุด
+  useEffect(() => {
+    try {
+      if (Object.keys(entries).length || extra.length) localStorage.setItem(draftKey, JSON.stringify({ entries, extra })); else localStorage.removeItem(draftKey)
+    } catch { /* ignore */ }
+  }, [entries, extra, draftKey])
   // ส่งใบเบิกจากหน้าอื่นแล้วต้องเห็นทันที (ไม่ล้างตัวเลขที่กำลังนับ)
   useEffect(() => { window.addEventListener('bc-refresh', load); return () => window.removeEventListener('bc-refresh', load) }, [load])
 
@@ -90,20 +110,20 @@ export default function StaffBarcheck({ barId, date, canWrite }: { barId: string
       return { check_date: date, bar_id: barId, item_code: it.code, ...rec, close_qty: m.close, ...(rec.spoil_qty > 0 ? { spoil_reason: entries[it.code]?.reason } : {}) }
     })
     if (noReason.length) return toast(`เลือกเหตุผลของช่องเสียให้ครบก่อน (${noReason.length} รายการ)`, true)
-    setBusy(true)
-    let { error } = await supabase.from('barchecks').insert(payload)
-    let lostReason = false
-    if (error && /spoil_reason/i.test(error.message)) {
-      // ฐานข้อมูลยังไม่มีคอลัมน์เหตุผล — บันทึกผลเช็คแบบเดิมไปก่อน
-      error = (await supabase.from('barchecks').insert(payload.map(({ spoil_reason: _, ...x }) => x))).error
-      lostReason = !error
+    const sendLater = () => {
+      queueChecks(profile!.id, payload)
+      toast('เน็ตหลุด — เก็บผลเช็คไว้ในเครื่องแล้ว จะส่งให้เองเมื่อเน็ตกลับมา')
+      setEntries({}); setExtra([]); setReview(false); setFilter('done')
     }
+    if (!navigator.onLine) return sendLater()
+    setBusy(true)
+    const { error, lostReason } = await insertChecks(payload)
     setBusy(false)
-    if (error) return toast('บันทึกไม่สำเร็จ: ' + error.message, true)
+    if (error) return isNetworkError(error.message) ? sendLater() : toast('บันทึกไม่สำเร็จ: ' + error.message, true)
     if (lostReason) toast('บันทึกผลเช็คแล้ว แต่ยังเก็บเหตุผลของเสียไม่ได้ — ให้แอดมินรัน supabase/migration_round1.sql', true)
     else toast('บันทึกผลเช็คสต็อกเรียบร้อย')
     window.dispatchEvent(new Event('bc-refresh'))
-    setEntries({}); setReview(false); setFilter('done')
+    setEntries({}); setExtra([]); setReview(false); setFilter('done')
     await load()
   }
 
@@ -129,7 +149,13 @@ export default function StaffBarcheck({ barId, date, canWrite }: { barId: string
       <div className="toolbar row">
         <input className="input search d-only" style={{ maxWidth: 260 }} placeholder="กรองรายการที่นับ" value={q} onChange={(e) => setQ(e.target.value)} />
         <div style={{ flex: 1, minWidth: 240, maxWidth: 420 }}><ItemPicker items={items} onPick={(it) => setExtra((x) => (x.includes(it.code) ? x : [...x, it.code]))} placeholder="เพิ่มสินค้าที่ต้องการนับ (ค้นหา)" /></div>
+        <button className="btn btn-soft" onClick={() => setScan(true)}><Icon name="scan" size={16} /> สแกน</button>
       </div>
+      {scan && <ScanModal items={items} onClose={() => setScan(false)} onFound={(it) => {
+        setScan(false); setExtra((x) => (x.includes(it.code) ? x : [...x, it.code])); setQ(it.code); setCat('ALL'); setVarOnly(false); setFilter('all')
+        toast('พบ ' + it.name)
+      }} />}
+      {stale && <div className="date-lock">โหลดข้อมูลล่าสุดไม่ได้ (เน็ตหลุด) — ยอดเปิดอาจไม่ครบ รอเน็ตแล้วลองใหม่ก่อนส่ง</div>}
       {rowCats.length > 1 && <Chips value={cat} onChange={setCat} options={rowCats} />}
       <div className="filter-bar">
         <label className="check"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> แสดงสินค้าทั้งหมดในระบบ</label>
@@ -151,7 +177,7 @@ export default function StaffBarcheck({ barId, date, canWrite }: { barId: string
             <div key={it.code} className={'check-card ' + state + (locked ? ' locked' : '')}>
               <div className="check-head">
                 <div><div className="item-name">{it.name}</div><div className="item-meta">{it.code} · {it.unit}</div></div>
-                {locked ? <span className="badge neutral"><Icon name="lock" size={12} /> ส่งแล้ว</span>
+                {locked ? <span className="badge neutral"><Icon name="lock" size={12} /> {queued.has(it.code) ? 'รอส่ง' : 'ส่งแล้ว'}</span>
                   : state === 'err' ? <span className="badge err">ติดลบ</span>
                   : state === 'warn' ? <span className="badge warn">ต่าง {m.variance > 0 ? '+' : ''}{m.variance}</span>
                   : state === 'ok' ? <span className="badge ok">ตรง ✓</span>
@@ -195,7 +221,7 @@ export default function StaffBarcheck({ barId, date, canWrite }: { barId: string
       {pending.length > 0 && (
         <div className="cart-bar">
           <div><b>{counted}/{pending.length}</b><span className="muted"> นับแล้ว</span></div>
-          <button className="btn btn-primary" disabled={!canWrite} onClick={() => noReason.length ? toast(`เลือกเหตุผลของช่องเสียให้ครบก่อน (${noReason[0].name})`, true) : setReview(true)}>ตรวจสอบและส่งผลเช็ค →</button>
+          <button className="btn btn-primary" disabled={!canWrite || stale} onClick={() => noReason.length ? toast(`เลือกเหตุผลของช่องเสียให้ครบก่อน (${noReason[0].name})`, true) : setReview(true)}>ตรวจสอบและส่งผลเช็ค →</button>
         </div>
       )}
 

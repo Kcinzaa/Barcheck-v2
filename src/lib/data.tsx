@@ -48,7 +48,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })()
   }, [session, reloadItems])
 
-  const signOut = async () => { await supabase.auth.signOut() }
+  const signOut = async () => {
+    await supabase.auth.signOut()
+    // ล้างข้อมูลที่เก็บไว้ใช้ออฟไลน์ ไม่ให้คนถัดไปบนเครื่องเดียวกันเห็น
+    await window.caches?.delete('bc-data')
+  }
 
   return <C.Provider value={{ session, profile, bars, items, loading, reloadItems, signOut }}>{children}</C.Provider>
 }

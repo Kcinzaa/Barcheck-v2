@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Logo } from './components/ui'
 import Icon from './components/Icon'
 import Alerts from './components/Alerts'
+import NetBar from './components/NetBar'
 import BarSwitcher, { type BarKind, type BarStatus } from './components/BarSwitcher'
 import DatePicker from './components/DatePicker'
 import Sheet from './components/Sheet'
@@ -157,6 +158,8 @@ export default function App() {
         </div>
       </header>
       {demo && <div className="demo-banner no-print">โหมดเดโม — ข้อมูลเก็บในเบราว์เซอร์นี้เท่านั้น ไม่ได้เชื่อมต่อ Supabase</div>}
+
+      <NetBar user={uid} />
 
       <div className="app-body">
         <SideMenu pages={allowed} page={cur.id} onGo={go} />

@@ -63,7 +63,7 @@ export default function Users() {
 
   const backup = async () => {
     const out: Record<string, unknown> = { exported_at: new Date().toISOString() }
-    for (const t of ['bars', 'profiles', 'items', 'requisitions', 'barchecks', 'stock_movements', 'requisition_signatures', 'audit_log']) out[t] = (await supabase.from(t).select('*')).data
+    for (const t of ['bars', 'profiles', 'items', 'requisitions', 'barchecks', 'stock_movements', 'requisition_signatures', 'audit_log', 'item_barcodes']) out[t] = (await supabase.from(t).select('*')).data
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }))
     a.download = `Barcheck_สำรองข้อมูลทั้งหมด_${new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' })}.json`
