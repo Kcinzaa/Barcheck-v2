@@ -7,6 +7,7 @@ import { Chips, Modal, Segmented } from '../components/ui'
 import { toast } from '../components/Toast'
 import { useApp } from '../lib/data'
 import { supabase } from '../lib/supabase'
+import { fetchRows } from '../lib/fetchAll'
 import { fmtQty, metrics, money, round2, sizeOf, todayBkk } from '../lib/util'
 import type { Barcheck, Item, Requisition } from '../types'
 
@@ -37,7 +38,7 @@ export default function StaffBarcheck({ barId, date, canWrite }: { barId: string
 
   const load = useCallback(async () => {
     const [prev, req, today] = await Promise.all([
-      supabase.from('barchecks').select('item_code,close_qty,check_date').eq('bar_id', barId).lt('check_date', date).order('check_date', { ascending: false }).limit(3000),
+      fetchRows(() => supabase.from('barchecks').select('item_code,close_qty,check_date').eq('bar_id', barId).lt('check_date', date).order('check_date', { ascending: false }).order('id'), 3000),
       supabase.from('requisitions').select('item_code,qty').eq('bar_id', barId).eq('req_date', date),
       supabase.from('barchecks').select('*').eq('bar_id', barId).eq('check_date', date),
     ])

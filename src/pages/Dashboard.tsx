@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import Icon, { type IconName } from '../components/Icon'
 import CountUp from '../components/CountUp'
+import { fetchRows } from '../lib/fetchAll'
+import { toast } from '../components/Toast'
 import DetailModal from '../components/DetailModal'
 import DatePicker from '../components/DatePicker'
 import Select from '../components/Select'
@@ -56,19 +58,20 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
     let live = true
     setLoading(true)
     Promise.all([
-      supabase.from('requisitions').select('*').gte('req_date', a).lte('req_date', b),
-      supabase.from('barchecks').select('*').gte('check_date', a).lte('check_date', b),
-      supabase.from('requisitions').select('*').gte('req_date', t0).lte('req_date', date),
-      supabase.from('barchecks').select('*').gte('check_date', t0).lte('check_date', date),
-      supabase.from('bar_reports').select('bar_id,report_date,rows').gte('report_date', a).lte('report_date', b),
+      fetchRows(() => supabase.from('requisitions').select('*').gte('req_date', a).lte('req_date', b).order('id')),
+      fetchRows(() => supabase.from('barchecks').select('*').gte('check_date', a).lte('check_date', b).order('id')),
+      fetchRows(() => supabase.from('requisitions').select('*').gte('req_date', t0).lte('req_date', date).order('id')),
+      fetchRows(() => supabase.from('barchecks').select('*').gte('check_date', t0).lte('check_date', date).order('id')),
+      fetchRows(() => supabase.from('bar_reports').select('bar_id,report_date,rows').gte('report_date', a).lte('report_date', b).order('id')),
       supabase.from('transfer_books').select('*').order('book_date', { ascending: false }).limit(300),
-      supabase.from('stock_movements').select('id,item_code,kind,qty,created_at').gte('created_at', a).lte('created_at', b + 'T23:59:59'),
-      supabase.from('barchecks').select('*').gte('check_date', pa).lte('check_date', pb),
+      fetchRows(() => supabase.from('stock_movements').select('id,item_code,kind,qty,created_at').gte('created_at', a).lte('created_at', b + 'T23:59:59').order('id')),
+      fetchRows(() => supabase.from('barchecks').select('*').gte('check_date', pa).lte('check_date', pb).order('id')),
     ]).then(([r, c, rt, ct, rp, bk, mv, pc]: any[]) => {
       if (!live) return
       setReqs(r.data || []); setChecks(c.data || []); setReqT(rt.data || []); setChkT(ct.data || []); setPrevChecks(pc.data || [])
       setReports(rp.data || []); setBooks(bk.error ? [] : bk.data || []); setMoves(mv.error ? [] : mv.data || [])
       setLoading(false)
+      if (r.error || c.error || rt.error || ct.error || pc.error) toast('โหลดข้อมูลแดชบอร์ดไม่ครบ ลองรีเฟรชอีกครั้ง', true)
     })
     return () => { live = false }
   }, [a, b, pa, pb, t0, date])

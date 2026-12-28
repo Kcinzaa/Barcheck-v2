@@ -5,6 +5,7 @@ import { Modal } from '../components/ui'
 import { toast } from '../components/Toast'
 import { useApp } from '../lib/data'
 import { supabase } from '../lib/supabase'
+import { fetchRows } from '../lib/fetchAll'
 import type { Profile, Role } from '../types'
 
 /** ชื่อ (slug) ของ Edge Function ที่ติดตั้งไว้ — ตั้งใน .env ได้ด้วย VITE_ADMIN_FN (Supabase ตั้ง slug สุ่มให้ตอนสร้างและแก้ภายหลังไม่ได้) */
@@ -63,12 +64,18 @@ export default function Users() {
 
   const backup = async () => {
     const out: Record<string, unknown> = { exported_at: new Date().toISOString() }
-    for (const t of ['bars', 'profiles', 'items', 'requisitions', 'barchecks', 'stock_movements', 'requisition_signatures', 'audit_log', 'item_barcodes']) out[t] = (await supabase.from(t).select('*')).data
+    const failed: string[] = []
+    for (const [t, key] of [['bars', 'id'], ['profiles', 'id'], ['items', 'code'], ['requisitions', 'id'], ['barchecks', 'id'], ['stock_movements', 'id'], ['bar_reports', 'id'], ['produce_reports', 'id'], ['transfer_books', 'id'], ['requisition_signatures', 'batch_id'], ['audit_log', 'id'], ['item_barcodes', 'barcode']]) {
+      const r = await fetchRows(() => supabase.from(t).select('*').order(key))
+      out[t] = r.data
+      if (r.error) failed.push(t)
+    }
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }))
     a.download = `Barcheck_สำรองข้อมูลทั้งหมด_${new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' })}.json`
     a.click()
-    toast('สำรองข้อมูลแล้ว')
+    if (failed.length) toast('สำรองข้อมูลแล้ว แต่ดึงบางตารางไม่ได้: ' + failed.join(', '), true)
+    else toast('สำรองข้อมูลแล้ว')
   }
 
   return (
