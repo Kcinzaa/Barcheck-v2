@@ -1512,7 +1512,7 @@ table.br th, table.br tr.br-cat td { background: #e6f1f7; }
 .nv-item { flex-direction: column; justify-content: center; gap: clamp(1px, .6vh, 5px); min-width: 0; min-height: clamp(48px, calc((100vh - 230px) / 7.6), 76px); margin: 0; padding: 4px; text-align: center; font-size: 13px; line-height: 1.35; background: rgba(255,255,255,.72); border: 1px solid #fff; box-shadow: 0 4px 12px -8px rgba(20,90,120,.45); }
 .nv-item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nv-item:last-child:nth-child(odd) { grid-column: 1 / -1; flex-direction: row; gap: 10px; }
-.nv-item:hover { background: #fff; }
+.nv-item:hover:not(.on) { background: #fff; }
 .nv-item.on { border-color: transparent; }
 .nv-item.on::after { position: absolute; top: 4px; right: 8px; margin: 0; font-size: 10px; }
 @media screen and (prefers-reduced-motion: no-preference) { .nv-item:hover:not(.on) { transform: translateY(-2px); } }
