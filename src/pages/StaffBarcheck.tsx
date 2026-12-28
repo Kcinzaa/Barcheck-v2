@@ -43,6 +43,8 @@ export default function StaffBarcheck({ barId, date, canWrite }: { barId: string
     setDone(new Map(((today.data as Barcheck[]) || []).map((r) => [r.item_code, r])))
   }, [barId, date])
   useEffect(() => { load(); setEntries({}); setExtra([]) }, [load])
+  // ส่งใบเบิกจากหน้าอื่นแล้วต้องเห็นทันที (ไม่ล้างตัวเลขที่กำลังนับ)
+  useEffect(() => { window.addEventListener('bc-refresh', load); return () => window.removeEventListener('bc-refresh', load) }, [load])
 
   const rows: Item[] = useMemo(() => {
     const codes = new Set<string>([...prevClose.entries()].filter(([, v]) => v > 0).map(([k]) => k))

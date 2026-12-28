@@ -1,7 +1,7 @@
 import type { IconName } from '../components/Icon'
 import type { Role } from '../types'
 
-export type PageId = 'dashboard' | 'req' | 'check' | 'report' | 'produce' | 'compare' | 'stock' | 'print' | 'users'
+export type PageId = 'dashboard' | 'req' | 'check' | 'report' | 'produce' | 'compare' | 'cost' | 'history' | 'stock' | 'print' | 'users'
 export type NavGroup = 'work' | 'sup' | 'sys'
 
 export interface NavPage {
@@ -28,8 +28,10 @@ export const PAGES: NavPage[] = [
   { id: 'produce', label: 'ผลไม้และวัตถุดิบสด', short: 'ผลไม้', sub: 'รายงานผลไม้ น้ำผลไม้ ผัก วัตถุดิบสด พร้อม Par Stock ของแต่ละเอาท์เล็ต', icon: 'layers', group: 'work', roles: ['staff', 'supervisor', 'admin'], needsBar: true },
   { id: 'dashboard', label: 'แดชบอร์ดภาพรวม', short: 'แดชบอร์ด', sub: 'ข้อมูลทั้งระบบทุกบาร์ในหน้าเดียว — เบิกของ เช็คสต็อก BAR REPORT Book และคลัง', icon: 'home', group: 'sup', roles: ['supervisor', 'admin'] },
   { id: 'compare', label: 'เปรียบเทียบยอดเบิก', short: 'เปรียบเทียบ', sub: '', icon: 'compare', group: 'sup', roles: ['supervisor', 'admin'] },
+  { id: 'cost', label: 'ต้นทุนรายเดือน', short: 'ต้นทุน', sub: 'เทียบต้นทุน ยอดขาย ของเสีย และส่วนต่างของแต่ละบาร์', icon: 'chart', group: 'sup', roles: ['supervisor', 'admin'] },
   { id: 'stock', label: 'คลังสินค้า', short: 'คลัง', sub: '', icon: 'warehouse', group: 'sup', roles: ['supervisor', 'admin'] },
   { id: 'print', label: 'พิมพ์เอกสาร', short: 'พิมพ์', sub: '', icon: 'printer', group: 'sup', roles: ['supervisor', 'admin'] },
+  { id: 'history', label: 'ประวัติการแก้ไข', short: 'ประวัติ', sub: 'ใครแก้อะไร เมื่อไหร่', icon: 'clock', group: 'sys', roles: ['supervisor', 'admin'] },
   { id: 'users', label: 'ผู้ใช้งาน / สำรองข้อมูล', short: 'ผู้ใช้', sub: '', icon: 'users', group: 'sys', roles: ['admin'] },
 ]
 

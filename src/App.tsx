@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Logo } from './components/ui'
 import Icon from './components/Icon'
+import Alerts from './components/Alerts'
 import BarSwitcher, { type BarKind, type BarStatus } from './components/BarSwitcher'
 import DatePicker from './components/DatePicker'
 import Sheet from './components/Sheet'
@@ -16,6 +17,8 @@ import { shiftDate, thaiDate, todayBkk } from './lib/util'
 const DATED = ['req', 'check', 'report', 'produce', 'dashboard', 'compare', 'print']
 import BarReport from './pages/BarReport'
 import Compare from './pages/Compare'
+import CostReport from './pages/CostReport'
+import History from './pages/History'
 import Dashboard from './pages/Dashboard'
 import Login from './pages/Login'
 import PrintDocs from './pages/PrintDocs'
@@ -133,6 +136,7 @@ export default function App() {
         <SkyArt />
         <div className="top-brand"><Logo size={44} /><div><b>Barcheck</b><span>KATATHANI PHUKET BEACH RESORT</span></div></div>
         <div className="top-date d-only"><Icon name="calendar" size={18} />{thaiDate(todayBkk())}</div>
+        <Alerts barId={barId} tick={tick} onGo={(p, b) => { if (b) chooseBar(b); if (p === 'report' || p === 'check') setViewDate(todayBkk()); go(p) }} />
         <div className="top-user">
           <button className="top-chip d-only" onClick={() => setUserOpen((v) => !v)} aria-haspopup="menu" aria-expanded={userOpen}>
             <span className="avatar" aria-hidden>{firstLetter(profile.full_name)}</span>
@@ -191,6 +195,8 @@ export default function App() {
               {cur.id === 'produce' && barId && <div className="fill"><ProduceReport key={'p' + barId + viewDate} barId={barId} date={viewDate} canWrite={canWriteDate && profile.role !== 'supervisor'} /></div>}
               {cur.id === 'dashboard' && <div className="fill"><Dashboard date={viewDate} setDate={setViewDate} onOpen={(p, b) => { if (b) chooseBar(b); go(p) }} /></div>}
               {cur.id === 'compare' && <div className="fill"><Compare date={viewDate} /></div>}
+              {cur.id === 'cost' && <div className="fill"><CostReport /></div>}
+              {cur.id === 'history' && <div className="fill"><History /></div>}
               {cur.id === 'stock' && <div className="fill"><Stock editable={profile.role === 'admin'} /></div>}
               {cur.id === 'print' && <div className="fill"><PrintDocs date={viewDate} /></div>}
               {cur.id === 'users' && profile.role === 'admin' && <div className="fill"><Users /></div>}

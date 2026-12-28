@@ -44,12 +44,31 @@ const save = () => localStorage.setItem(KEY, JSON.stringify(db))
 const me = () => db.tables.profiles.find((p) => p.id === db.session && p.active)
 const err = (message: string) => ({ data: null, error: { message } })
 
+/** จำลอง trigger เก็บประวัติ (supabase/migration_round2.sql) */
+function audit(tbl: string, o: Row | null, n: Row | null) {
+  const skip = ['id', 'created_at', 'created_by', 'updated_at', 'signature', 'rows', ...(tbl === 'items' ? ['soh'] : [])]
+  const changes: Row = {}
+  const add = (k: string, a: any, b: any) => { if (JSON.stringify(a ?? null) !== JSON.stringify(b ?? null)) changes[k] = [a ?? null, b ?? null] }
+  Object.keys({ ...o, ...n }).filter((k) => !skip.includes(k)).forEach((k) => add(k, o?.[k], n?.[k]))
+  Object.keys({ ...o?.rows, ...n?.rows }).forEach((k) => add('rows.' + k, o?.rows?.[k], n?.rows?.[k]))
+  if (!Object.keys(changes).length) return
+  const r = (n || o)!
+  const key = tbl === 'items' ? r.code : tbl === 'profiles' ? r.username : tbl === 'requisitions' ? `${r.doc_no} · ${r.item_code}`
+    : tbl === 'barchecks' ? `${r.check_date} · ${r.bar_id} · ${r.item_code}` : tbl === 'transfer_books' ? `${r.ref_no} · ${r.bar_id}` : `${r.report_date} · ${r.bar_id}`
+  const log = (db.tables.audit_log ||= [])
+  const now = new Date().toISOString()
+  const last = tbl.endsWith('_reports') && o ? log.find((x) => x.tbl === tbl && x.row_key === key && x.user_id === db.session && Date.now() - Date.parse(x.at) < 600000) : undefined
+  if (last) { Object.keys(changes).forEach((k) => { if (last.changes[k]) changes[k][0] = last.changes[k][0] }); Object.assign(last.changes, changes); last.at = now }
+  else log.push({ id: uid(), at: now, user_id: db.session, tbl, row_key: key, action: !o ? 'insert' : !n ? 'delete' : 'update', bar_id: r.bar_id ?? null, changes })
+}
+
 type Op = 'select' | 'insert' | 'update' | 'delete'
 class Query implements PromiseLike<any> {
   private op: Op = 'select'
   private filters: ((r: Row) => boolean)[] = []
   private orders: [string, boolean][] = []
   private lim = Infinity
+  private from = 0
   private body: any
   private one = false
   constructor(private t: string) {}
@@ -60,6 +79,7 @@ class Query implements PromiseLike<any> {
       for (const r of rows) {
         if (u.role !== 'admin' && r.report_date !== today()) return Promise.resolve(err('new row violates row-level security policy'))
         const i = t.findIndex((x) => x.report_date === r.report_date && x.bar_id === r.bar_id)
+        audit(this.t, i >= 0 ? t[i] : null, i >= 0 ? { ...t[i], ...r } : r)
         if (i >= 0) Object.assign(t[i], r); else t.push({ id: uid(), created_at: new Date().toISOString(), ...r })
       }
       void opts; save(); return Promise.resolve({ data: rows, error: null })
@@ -78,6 +98,7 @@ class Query implements PromiseLike<any> {
   lte(c: string, v: any) { this.filters.push((r) => r[c] <= v); return this }
   order(c: string, o?: { ascending?: boolean }) { this.orders.push([c, o?.ascending !== false]); return this }
   limit(n: number) { this.lim = n; return this }
+  range(a: number, b: number) { this.from = a; this.lim = b - a + 1; return this }
   single() { this.one = true; return this }
   then<A, B>(f?: (v: any) => A | PromiseLike<A>, r?: (e: any) => B | PromiseLike<B>) { return Promise.resolve(this.run()).then(f, r) }
 
@@ -131,7 +152,7 @@ class Query implements PromiseLike<any> {
     if (this.op === 'select') {
       let rows = tbl.filter(match)
       for (const [c, asc] of [...this.orders].reverse()) rows = [...rows].sort((a, b) => (a[c] > b[c] ? 1 : a[c] < b[c] ? -1 : 0) * (asc ? 1 : -1))
-      rows = rows.slice(0, this.lim).map((r) => ({ ...r }))
+      rows = rows.slice(this.from, this.from + this.lim).map((r) => ({ ...r }))
       return this.one ? { data: rows[0] ?? null, error: rows[0] ? null : { message: 'not found' } } : { data: rows, error: null }
     }
     if (this.op === 'insert') {
@@ -157,9 +178,10 @@ class Query implements PromiseLike<any> {
       save(); return { data: rows, error: null }
     }
     if (this.op === 'update') {
-      const hit = tbl.filter(match); hit.forEach((r) => Object.assign(r, this.body)); save(); return { data: hit, error: null }
+      const hit = tbl.filter(match); hit.forEach((r) => { audit(this.t, r, { ...r, ...this.body }); Object.assign(r, this.body) }); save(); return { data: hit, error: null }
     }
     const hit = tbl.filter(match)
+    hit.forEach((r) => audit(this.t, r, null))
     if (this.t === 'requisitions') hit.forEach((r) => { const it = db.tables.items.find((x) => x.code === r.item_code); if (it) it.soh += r.qty })
     db.tables[this.t] = tbl.filter((r) => !hit.includes(r)); save()
     return { data: hit, error: null }
