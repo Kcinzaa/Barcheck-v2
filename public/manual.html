@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>คู่มือพนักงานบาร์ · Barcheck</title>
+<style>
+  @page { size: A4; margin: 11mm; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Sarabun', 'Leelawadee UI', Tahoma, sans-serif; color: #10222c; max-width: 190mm; margin: 0 auto; padding: 16px; font-size: 13.5px; line-height: 1.6; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; border-bottom: 3px solid #0a8fa8; padding-bottom: 6px; }
+  h1 { margin: 0; font-size: 22px; } header span { color: #4d7587; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  section { border: 1px solid #bcd6e0; border-radius: 10px; padding: 8px 12px; break-inside: avoid; }
+  h2 { margin: 0 0 4px; font-size: 15.5px; color: #07768f; }
+  ol, ul { margin: 0; padding-left: 20px; }
+  .wide { grid-column: 1 / -1; }
+  button { margin: 12px 0 0; padding: 10px 18px; border: 0; border-radius: 10px; background: #0a8fa8; color: #fff; font: inherit; cursor: pointer; }
+  @media (max-width: 620px) { .grid { grid-template-columns: 1fr; } }
+  @media print { button { display: none; } body { padding: 0; } .grid { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<header><h1>Barcheck · งานประจำของบาร์</h1><span>KATATHANI Phuket Beach Resort</span></header>
+<div class="grid">
+  <section class="wide"><h2>เริ่มงาน</h2>
+    เข้าเว็บ <b>barcheck-flame.vercel.app</b> → ใส่ชื่อผู้ใช้และรหัสผ่านของตัวเอง → ตรวจว่า<b>ชื่อบาร์</b>ด้านบนถูกต้อง · ห้ามให้คนอื่นใช้บัญชีของคุณ และออกจากระบบเมื่อเลิกกะ
+  </section>
+  <section><h2>1. เบิกของ</h2>
+    <ol><li>เมนู <b>เบิกของ</b></li><li>กด <b>เติมตาม Par</b> หรือ <b>เลือกสินค้า</b></li><li>ตรวจชื่อและจำนวน</li><li>กด <b>ยืนยันการเบิก</b> เซ็นชื่อ แล้ว<b>ยืนยันส่งใบเบิก</b></li></ol>
+    <b>ส่งแล้วแก้หรือลบไม่ได้</b> และตัดคลังกลางทันที
+  </section>
+  <section><h2>2. เซ็นรับของที่ Book ไว้</h2>
+    <ol><li>เมนู <b>เบิกของ</b> ดูรายการ Book ที่รอรับ</li><li>นับของที่ได้รับจริง</li><li>กด <b>เซ็นรับ</b> ใส่ชื่อผู้รับ จำนวนจริง และเซ็นชื่อ</li></ol>
+    ของไม่ครบ ให้ใส่จำนวนที่ได้จริง
+  </section>
+  <section><h2>3. เช็คสต็อก (ทุกวันก่อนปิดบาร์)</h2>
+    <ol><li>เมนู <b>เช็คสต็อก</b></li><li>นับของจริง กรอกช่อง <b>นับจริง</b> หรือกด <b>สแกน</b> บาร์โค้ด</li><li>มีของเสีย กรอกช่อง <b>เสีย</b> และเลือก<b>เหตุผล</b></li><li>กด <b>ตรวจสอบและส่งผลเช็ค</b> แล้ว<b>ยืนยันส่งผลเช็ค</b></li></ol>
+    ต้องส่งก่อน <b>20:00 น.</b> ไม่งั้นชื่อบาร์จะขึ้นในสรุป LINE
+  </section>
+  <section><h2>4. BAR REPORT และผลไม้</h2>
+    <ul><li>เมนู <b>Bar Report</b> และ <b>ผลไม้</b></li><li>กรอกในช่องได้เลย ระบบบันทึกให้อัตโนมัติ</li><li>รอขึ้นคำว่า <b>บันทึกแล้ว</b> ก่อนปิดหน้า</li><li>ตัวเลขแดง = ต่ำกว่าที่ควรมี ให้เบิกเพิ่ม</li></ul>
+  </section>
+  <section class="wide"><h2>เน็ตหลุดหรือมีปัญหา</h2>
+    <ul><li><b>เช็คสต็อก</b>ส่งได้ ระบบเก็บไว้ในเครื่องและส่งให้เองเมื่อเน็ตกลับมา — อย่าออกจากระบบก่อนส่งเสร็จ</li><li><b>เบิกของ</b>ต้องรอเน็ต</li><li>ส่งผิด กรอกไม่ได้ หรือลืมรหัสผ่าน ให้แจ้งหัวหน้าหรือแอดมิน</li></ul>
+  </section>
+</div>
+<button onclick="print()">พิมพ์ A4</button>
+</body>
+</html>

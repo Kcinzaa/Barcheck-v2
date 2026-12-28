@@ -2,6 +2,7 @@ import Select from '../components/Select'
 import Icon from '../components/Icon'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Pager from '../components/Pager'
+import CountImport from '../components/CountImport'
 import { Chips, Modal } from '../components/ui'
 import { toast } from '../components/Toast'
 import { useApp } from '../lib/data'
@@ -96,7 +97,8 @@ export default function Stock({ editable }: { editable: boolean }) {
         <div className="row">
           <button className="btn btn-ghost" onClick={exportExcel}><Icon name="download" size={15} /> ส่งออก Excel</button>
           {editable && <>
-            <label className="btn btn-ghost"><Icon name="upload" size={15} /> นำเข้า Excel/CSV<input type="file" accept=".xlsx,.csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = '' }} /></label>
+            <CountImport />
+            <label className="btn btn-ghost"><Icon name="upload" size={15} /> นำเข้าสินค้า/ราคา<input type="file" accept=".xlsx,.csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = '' }} /></label>
             <button className="btn btn-primary" onClick={() => setNw({ ...empty })}>+ เพิ่มสินค้า</button>
           </>}
         </div>

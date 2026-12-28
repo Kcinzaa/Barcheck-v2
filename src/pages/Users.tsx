@@ -5,6 +5,7 @@ import { Modal } from '../components/ui'
 import { toast } from '../components/Toast'
 import { useApp } from '../lib/data'
 import { supabase } from '../lib/supabase'
+import AutoBackups from '../components/AutoBackups'
 import { fetchRows } from '../lib/fetchAll'
 import type { Profile, Role } from '../types'
 
@@ -81,7 +82,8 @@ export default function Users() {
   return (
     <>
       <div className="page-head"><div><h1>ผู้ใช้งาน</h1><p className="sub">กำหนดบทบาทและบาร์เริ่มต้นของแต่ละบัญชี (พนักงานสลับไปบาร์อื่นได้)</p></div><div className="row"><button className="btn btn-ghost" onClick={backup}><Icon name="database" size={15} /> สำรองข้อมูล (JSON)</button><button className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" size={15} /> เพิ่มผู้ใช้</button></div></div>
-            <div className="panel"><div className="table-wrap">
+      <AutoBackups />
+      <div className="panel"><div className="table-wrap">
         <table className="rtable">
           <thead><tr><th>Username</th><th>ชื่อ</th><th>บทบาท</th><th>บาร์ประจำ</th><th>ใช้งาน</th><th /></tr></thead>
           <tbody>
