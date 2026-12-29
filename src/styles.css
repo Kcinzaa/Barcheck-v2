@@ -1761,3 +1761,24 @@ table.br th, table.br tr.br-cat td { background: #e6f1f7; }
 
 /* หน้าที่ไม่มีคำอธิบายใต้ชื่อ: ชื่อหน้าอยู่กึ่งกลางไอคอน */
 @media (min-width: 901px) { .ph-text:not(:has(p)) { padding-top: 9px; } }
+
+/* หน้าต้นทุนใช้กล่อง .sec จากดีไซน์เก่า (พื้นขาว ไม่มีระยะขอบ) ทำให้ทุกอย่างชนขอบ: ให้เป็นพื้นหน้าปกติเหมือนหน้าอื่น */
+.fill > .sec { background: transparent; border: 0; border-radius: 0; box-shadow: none; margin: 0; }
+
+/* ตารางคลังต้องเห็นครบทุกคอลัมน์ทุกความกว้างจอคอม (ไม่ใช่แค่จอไม่เกิน 1500) */
+@media (min-width: 901px) {
+  .fill .stock-wrap table { font-size: 13px; }
+  .fill .stock-wrap th, .fill .stock-wrap td { padding-left: 6px; padding-right: 6px; white-space: normal; }
+  .fill .stock-wrap .num-cell { width: 68px; }
+  .fill .stock-wrap input { max-width: 72px; }
+}
+/* ลิงก์ในเนื้อหน้าใช้สีระบบ ไม่ใช่สีน้ำเงินของเบราว์เซอร์ */
+.fill a:not([class]) { color: var(--primary); font-weight: 600; }
+
+/* มือถือ: ตัวเลขยาวไม่ตกบรรทัดกลางตัว และปุ่มสูงตามข้อความได้ */
+@media (max-width: 900px) {
+  .fill .kpi b, .fill .cr-kpis b { font-size: 16px; letter-spacing: -.4px; white-space: nowrap; }
+  .fill .kpi, .fill .cr-kpis > div { padding: 10px 11px; }
+  .fill .btn:not(.btn-sm) { height: auto; min-height: 42px; }
+}
+@media (max-width: 360px) { .fill .kpi b, .fill .cr-kpis b { font-size: 14px; } .fill .kpi, .fill .cr-kpis > div { padding: 9px 8px; } }

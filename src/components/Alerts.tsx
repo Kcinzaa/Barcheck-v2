@@ -4,6 +4,8 @@ import { useApp } from '../lib/data'
 import type { PageId } from '../lib/nav'
 import { supabase } from '../lib/supabase'
 import { todayBkk } from '../lib/util'
+import { lowStock } from '../lib/stockLevel'
+import { useEverStocked } from '../lib/useEverStocked'
 import type { Barcheck, TransferBook } from '../types'
 
 interface Alert { key: string; icon: IconName; text: string; page: PageId; barId?: string }
@@ -16,6 +18,7 @@ export default function Alerts({ barId, tick, onGo }: { barId: string; tick: num
   const [beat, setBeat] = useState(0)
   const role = profile?.role
   const staffBar = profile?.bar_id || barId
+  const everStocked = useEverStocked(!!role && role !== 'staff', `${tick}:${beat}`)
 
   useEffect(() => { const t = setInterval(() => setBeat((b) => b + 1), 300000); return () => clearInterval(t) }, [])
   useEffect(() => {
@@ -39,14 +42,13 @@ export default function Alerts({ barId, tick, onGo }: { barId: string; tick: num
         if (todo) out.push({ key: 'todo', icon: 'clipboard', text: `${todo} บาร์ยังไม่ส่งเช็คสต็อกวันนี้`, page: 'dashboard' })
         const diff = checks.filter((k) => k.phys_qty !== null && Math.abs(k.phys_qty - (k.open_qty + k.req_qty - k.spoil_qty - k.sale_qty)) > 0.005).length
         if (diff) out.push({ key: 'diff', icon: 'compare', text: `ยอดนับไม่ตรงวันนี้ ${diff} รายการ`, page: 'dashboard' })
-        const act = items.filter((i) => i.active !== false)
-        const gone = act.filter((i) => i.soh <= 0).length, low = act.filter((i) => i.soh > 0 && i.soh < 10).length
+        const { out: gone, low } = lowStock(items, everStocked)
         if (gone + low) out.push({ key: 'stk', icon: 'warehouse', text: `คลังกลาง: หมด ${gone} · ใกล้หมด ${low} รายการ`, page: 'stock' })
       }
       setList(out)
     })
     return () => { live = false }
-  }, [role, staffBar, bars, items, tick, beat])
+  }, [role, staffBar, bars, items, tick, beat, everStocked])
 
   return (
     <div className="al">

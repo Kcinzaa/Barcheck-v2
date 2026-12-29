@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Icon, { type IconName } from '../components/Icon'
 import CountUp from '../components/CountUp'
 import { fetchRows } from '../lib/fetchAll'
+import { lowStock } from '../lib/stockLevel'
+import { useEverStocked } from '../lib/useEverStocked'
 import { toast } from '../components/Toast'
 import DetailModal from '../components/DetailModal'
 import Select from '../components/Select'
@@ -80,6 +82,7 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
     return () => { live = false }
   }, [a, b, pa, pb, t0, date, tick])
 
+  const everStocked = useEverStocked(true, tick)
   const byCode = useMemo(() => new Map(items.map((i) => [i.code, i])), [items])
   const barName = (id: string) => bars.find((x) => x.id === id)?.name || id
   const inSel = (id: string) => sel === 'ALL' || id === sel
@@ -179,12 +182,12 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
   /* ---------- คลังกลาง ---------- */
   const stock = useMemo(() => {
     const act = items.filter((i) => i.active !== false)
-    const lowItems = act.filter((i) => i.soh < 10).sort((p, q) => p.soh - q.soh)
+    const { list, low, out } = lowStock(act, everStocked)
     return {
       count: act.length, value: round2(act.reduce((s, i) => s + i.soh * i.cost, 0)),
-      low: lowItems.filter((i) => i.soh > 0).length, out: lowItems.filter((i) => i.soh <= 0).length, list: lowItems.slice(0, 6),
+      low, out, list: list.slice(0, 6),
     }
-  }, [items])
+  }, [items, everStocked])
   const mv = { receive: moves.filter((m) => m.kind === 'receive').length, writeoff: moves.filter((m) => m.kind === 'writeoff').length, adjust: moves.filter((m) => m.kind === 'adjust').length }
 
   const label = range === 'day' ? thaiDate(date) : range === 'week' ? `7 วัน · ${dmy(a)} – ${dmy(b)}` : `ทั้งเดือน · ${dmy(a)} – ${dmy(b)}`
