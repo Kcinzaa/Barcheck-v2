@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { AppLogo } from './components/ui'
 import Icon from './components/Icon'
 import Alerts from './components/Alerts'
@@ -65,6 +65,18 @@ export default function App() {
   useEffect(() => { setMenuOpen(false); setUserOpen(false) }, [hashPage])
 
   useEffect(() => { const f = () => setTick((t) => t + 1); window.addEventListener('bc-refresh', f); return () => window.removeEventListener('bc-refresh', f) }, [])
+
+  const today = useRef(todayBkk())
+  useEffect(() => {
+    const roll = () => {
+      const now = todayBkk(), was = today.current
+      if (document.visibilityState !== 'visible' || now === was) return
+      today.current = now
+      setViewDate((d) => (d === was ? now : d))
+    }
+    document.addEventListener('visibilitychange', roll); window.addEventListener('focus', roll)
+    return () => { document.removeEventListener('visibilitychange', roll); window.removeEventListener('focus', roll) }
+  }, [])
 
   const role = profile?.role
   const canWork = role === 'staff' || role === 'admin'
@@ -133,7 +145,6 @@ export default function App() {
       <header className="bar-top no-print">
         <SkyArt />
         <div className="top-brand"><AppLogo size={52} /><div><b>Barcheck</b><span>KATATHANI PHUKET BEACH RESORT</span></div></div>
-        <div className="top-date d-only"><Icon name="calendar" size={18} />{thaiDate(todayBkk())}</div>
         <Alerts barId={barId} tick={tick} onGo={(p, b) => { if (b) chooseBar(b); if (p === 'report' || p === 'check') setViewDate(todayBkk()); go(p) }} />
         <div className="top-user">
           <button className="top-chip d-only" onClick={() => setUserOpen((v) => !v)} aria-haspopup="menu" aria-expanded={userOpen}>
@@ -162,7 +173,7 @@ export default function App() {
         <SideMenu pages={allowed} page={cur.id} onGo={go} />
 
         <main className="app-main">
-          {cur.id !== 'dashboard' && <header className="ph no-print">
+          {<header className="ph no-print">
             <span className="ph-ico"><Icon name={cur.icon} size={22} /></span>
             <div className="ph-text"><h1>{cur.label}</h1>{cur.sub && <p>{cur.sub}</p>}</div>
             {DATED.includes(cur.id)
@@ -174,7 +185,7 @@ export default function App() {
                   {viewDate !== todayBkk() && <button className="today-btn" onClick={() => setViewDate(todayBkk())}>วันนี้</button>}
                 </div>
               )
-              : <div className="ph-date"><Icon name="calendar" size={15} /> {thaiDate(todayBkk())}</div>}
+              : null}
           </header>}
 
           {/* เลือกบาร์จากในหน้า (เฉพาะหน้าที่ทำงานกับบาร์) */}

@@ -1,3 +1,4 @@
+import { fetchRows } from './fetchAll'
 import { useEffect, useRef, useState } from 'react'
 import { useLive } from './live'
 import { supabase } from './supabase'
@@ -26,8 +27,8 @@ export function usePeriodData(date: string, period: Period) {
     if (shownFor.current !== key) setLoading(true)
     shownFor.current = key
     Promise.all([
-      supabase.from('requisitions').select('*').gte('req_date', a).lte('req_date', b).order('created_at'),
-      supabase.from('barchecks').select('*').gte('check_date', a).lte('check_date', b).order('created_at'),
+      fetchRows(() => supabase.from('requisitions').select('*').gte('req_date', a).lte('req_date', b).order('created_at').order('id')),
+      fetchRows(() => supabase.from('barchecks').select('*').gte('check_date', a).lte('check_date', b).order('created_at').order('id')),
     ]).then(([r, c]: any[]) => { if (!live) return; setReqs(r.data || []); setChecks(c.data || []); setLoading(false) })
     return () => { live = false }
   }, [date, period, tick])

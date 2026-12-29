@@ -15,7 +15,7 @@ export default function Login() {
     e.preventDefault()
     setBusy(true); setErr('')
     const { error } = await supabase.auth.signInWithPassword({ email: usernameToEmail(user), password: pass })
-    if (error) setErr('ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง')
+    if (error) setErr(error.message === 'Invalid login credentials' ? 'ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง' : !navigator.onLine || /fetch|network/i.test(error.message) ? 'เชื่อมต่อไม่ได้ — ตรวจอินเทอร์เน็ตแล้วลองใหม่' : error.message)
     setBusy(false)
   }
 

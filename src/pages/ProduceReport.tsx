@@ -1,10 +1,12 @@
 import { useLive } from '../lib/live'
-import { mergeRows } from '../lib/mergeRows'
+import DecimalInput from '../components/DecimalInput'
+import { useReportSave, type Save } from '../lib/useReportSave'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Icon from '../components/Icon'
 import { Logo } from '../components/ui'
 import { exportXlsx, fileName } from '../lib/excel'
 import { useApp } from '../lib/data'
+import { toast } from '../components/Toast'
 import { producePar } from '../lib/par'
 import { PRODUCE_TEMPLATE } from '../lib/produceTemplate'
 import { supabase } from '../lib/supabase'
@@ -13,9 +15,7 @@ import { round2, thaiDate } from '../lib/util'
 /** ค่าที่กรอกต่อ 1 รายการ: Open / ซื้อ / รับเข้า / โอนออก / ทิ้ง / ขาย / คงเหลือจริง / Remark */
 export interface ProduceRow { op?: number | null; pu?: number | null; ti?: number | null; to?: number | null; sp?: number | null; sa?: number | null; cl?: number | null; rm?: string }
 export type ProduceData = Record<string, ProduceRow>
-type Save = 'idle' | 'saving' | 'saved' | 'error'
 
-const num = (v: string): number | null => { if (v.trim() === '') return null; const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : null }
 const show = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(round2(v)))
 const has = (r: ProduceRow) => Object.values(r).some((v) => v !== null && v !== undefined && v !== '')
 const NUMERIC = ['op', 'pu', 'ti', 'to', 'sp', 'sa', 'cl'] as const
@@ -39,8 +39,6 @@ export default function ProduceReport({ barId, date, canWrite }: { barId: string
   const dirty = useRef(false)
   const mine = useRef(new Set<string>()) // แถวที่เครื่องนี้แก้เอง
   const live_ = useLive()
-  const latest = useRef({ data, reportBy })
-  latest.current = { data, reportBy }
 
   useEffect(() => {
     let live = true
@@ -50,7 +48,12 @@ export default function ProduceReport({ barId, date, canWrite }: { barId: string
     ]).then(([cur, prev]: any[]) => {
       // กำลังกรอกค้างอยู่: ไม่ทับของในหน้าจอ รวมกับของเครื่องอื่นตอนบันทึกแทน
       if (!live || dirty.current) return
-      if (cur.error) { setMissing(true); setLoading(false); return }
+      if (cur.error) {
+        if (/does not exist/i.test(cur.error.message)) setMissing(true)
+        else toast('โหลดรายงานไม่สำเร็จ — ตรวจอินเทอร์เน็ต', true)
+        setLoading(false); return
+      }
+      setMissing(false)
       const merged: ProduceData = { ...(cur.data?.[0]?.rows || {}) }
       const pv: ProduceData = prev.data?.[0]?.rows || {}
       // Open = คงเหลือจริงของรายงานวันก่อน (เฉพาะรายการที่ยังไม่มีข้อมูลวันนี้)
@@ -63,27 +66,7 @@ export default function ProduceReport({ barId, date, canWrite }: { barId: string
     return () => { live = false }
   }, [barId, date, live_])
 
-  useEffect(() => {
-    if (!dirty.current || !canWrite) return
-    const t = setTimeout(async () => {
-      setSave('saving')
-      const sent = latest.current
-      const now = await supabase.from('produce_reports').select('rows').eq('bar_id', barId).eq('report_date', date)
-      if (now.error) { setSave('error'); return }
-      const rows: ProduceData = {}
-      Object.entries(mergeRows(sent.data, now.data?.[0]?.rows || {}, mine.current)).forEach(([k, v]) => { if (has(v)) rows[k] = v })
-      const { error } = await supabase.from('produce_reports').upsert(
-        [{ report_date: date, bar_id: barId, rows, report_by: latest.current.reportBy || profile?.full_name || '', created_by: profile?.id, updated_at: new Date().toISOString() }],
-        { onConflict: 'report_date,bar_id' },
-      )
-      if (error) { setSave('error'); console.error(error.message) } else {
-        // พิมพ์ต่อระหว่างบันทึก: ยังถือว่าค้าง รอบถัดไปจะบันทึกให้
-        if (latest.current.data === sent.data && latest.current.reportBy === sent.reportBy) { dirty.current = false; mine.current.clear() }
-        setSave('saved'); window.dispatchEvent(new Event('bc-refresh'))
-      }
-    }, 1000)
-    return () => clearTimeout(t)
-  }, [data, reportBy, canWrite, date, barId, profile])
+  useReportSave({ table: 'produce_reports', barId, date, canWrite, data, reportBy, userId: profile?.id, userName: profile?.full_name, has: has, dirty, mine, setSave })
 
   const edit = (no: string, patch: ProduceRow) => { mine.current.add(no); dirty.current = true; setSave('idle'); setData((d) => ({ ...d, [no]: { ...d[no], ...patch } })) }
 
@@ -116,8 +99,8 @@ export default function ProduceReport({ barId, date, canWrite }: { barId: string
   }])
 
   const cell = (no: string, key: typeof NUMERIC[number]) => (
-    <td className="br-in"><input inputMode="decimal" value={show(data[no]?.[key])} disabled={!canWrite} aria-label={key}
-      onChange={(e) => edit(no, { [key]: num(e.target.value) } as ProduceRow)} /></td>
+    <td className="br-in"><DecimalInput value={data[no]?.[key]} disabled={!canWrite} aria-label={key}
+      onValue={(v) => edit(no, { [key]: v } as ProduceRow)} /></td>
   )
 
   const chip = !canWrite ? <span className="st-chip">ดูอย่างเดียว</span>
@@ -126,7 +109,7 @@ export default function ProduceReport({ barId, date, canWrite }: { barId: string
     : save === 'error' ? <span className="st-chip bad">บันทึกไม่สำเร็จ — ตรวจอินเทอร์เน็ตแล้วแก้ช่องใดช่องหนึ่งเพื่อลองใหม่</span>
     : <span className="st-chip">{filled ? `นับแล้ว ${filled}/${total} รายการ` : 'กรอกได้เลย — ระบบบันทึกให้อัตโนมัติ'}</span>
 
-  if (missing) return <div className="br-empty">ยังไม่ได้สร้างตาราง <code>produce_reports</code> ในฐานข้อมูล — ให้แอดมินรันไฟล์ <code>supabase/migration_produce_reports.sql</code> ใน Supabase SQL Editor หนึ่งครั้ง</div>
+  if (missing) return <div className="br-empty">ยังไม่มีตารางรายงานผลไม้ในฐานข้อมูล — แจ้งผู้ดูแลระบบ</div>
 
   return (
     <>
@@ -188,7 +171,7 @@ export default function ProduceReport({ barId, date, canWrite }: { barId: string
                         <td className="br-par-c">{p ?? ''}</td>
                         {cell(no, 'op')}{cell(no, 'pu')}{cell(no, 'ti')}{cell(no, 'to')}{cell(no, 'sp')}{cell(no, 'sa')}
                         <td className={'br-in' + (c.diff ? ' br-diff' : '')} title={c.diff ? `ผลต่างจากที่ควรเหลือ (${c.expected}) ${c.diff > 0 ? '+' : ''}${c.diff}` : undefined}>
-                          <input inputMode="decimal" value={show(r.cl)} disabled={!canWrite} aria-label="cl" onChange={(e) => edit(no, { cl: num(e.target.value) })} />
+                          <DecimalInput value={r.cl} disabled={!canWrite} aria-label="cl" onValue={(v) => edit(no, { cl: v })} />
                         </td>
                         <td className={'pr-need' + (c.need != null ? ' br-low' : '')}>{c.need ?? ''}</td>
                         <td className="br-remark br-in"><input className="br-text" value={r.rm || ''} disabled={!canWrite} aria-label="remark" onChange={(e) => edit(no, { rm: e.target.value })}

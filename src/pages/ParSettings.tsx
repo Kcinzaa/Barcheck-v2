@@ -104,7 +104,7 @@ export default function ParSettings() {
           </tbody>
         </table>
       </div>
-      <p className="bk-note">ช่องว่าง = ไม่กำหนด Par · เครื่องอื่นจะเห็นค่าใหม่เมื่อเปิดแอปใหม่</p>
+      <p className="bk-note">ช่องว่าง = ไม่กำหนด Par · เครื่องอื่นจะเห็นค่าใหม่เองภายในไม่กี่วินาที</p>
     </>
   )
 }

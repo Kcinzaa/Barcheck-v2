@@ -119,7 +119,7 @@ export default function Stock({ editable }: { editable: boolean }) {
         <span className="muted small">{list.length} รายการ</span>
       </div>
       <Chips value={cat} onChange={setCat} options={cats} />
-      <div className="panel"><div className="table-wrap">
+      <div className="panel"><div className="table-wrap stock-wrap">
         <table className="rtable">
           <thead><tr><th>รหัส</th><th>หมวด</th><th>รายการ</th><th>หน่วย</th><th className="r">สต็อกคลัง</th>
             {editable && <><th className="r">รับเข้า (+)</th><th className="r">ตัดออก (−)</th><th className="r">ตั้งยอดเป็น</th></>}

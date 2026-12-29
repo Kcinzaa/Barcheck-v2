@@ -83,10 +83,16 @@ export const apiClient = {
   auth: {
     async signInWithPassword({ email, password }: { email: string; password: string }) {
       const out = await call({ action: 'signIn', email, password })
-      if (!out.error) setSession(out.data, 'SIGNED_IN')
+      if (!out.error) { localStorage.removeItem('bc_signout'); setSession(out.data, 'SIGNED_IN') }
       return { data: { session: out.data }, error: out.error }
     },
     async getSession() {
+      // เคยกดออกจากระบบตอนเน็ตหลุด: ส่งคำสั่งออกให้สำเร็จก่อน ไม่งั้นคนถัดไปจะเข้าบัญชีเดิม
+      if (localStorage.getItem('bc_signout')) {
+        const bye = await call({ action: 'signOut' })
+        if (!bye.error) localStorage.removeItem('bc_signout')
+        return { data: { session: null }, error: null }
+      }
       const out = await call({ action: 'session' })
       // ออฟไลน์หรือเซิร์ฟเวอร์ล่ม: ใช้ที่จำไว้ในเครื่อง เพื่อให้ยังเปิดแอปเช็คสต็อกได้
       if (out.error) return { data: { session: stored() }, error: null }
@@ -101,6 +107,7 @@ export const apiClient = {
     },
     async signOut() {
       const out = await call({ action: 'signOut' })
+      if (out.error) localStorage.setItem('bc_signout', '1')
       setSession(null, 'SIGNED_OUT')
       return { error: out.error }
     },

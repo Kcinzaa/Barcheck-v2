@@ -11,8 +11,8 @@ import type { Barcheck, Item, Requisition } from '../types'
 
 /** พิมพ์ใบเบิก / ใบสรุปเช็คสต็อก ต่อบาร์ ต่อวัน */
 export default function PrintDocs({ date }: { date: string }) {
-  const { bars, items } = useApp()
-  const [barId, setBarId] = useState(() => { try { return localStorage.getItem('bc_bar') || bars[0]?.id || '' } catch { return bars[0]?.id || '' } })
+  const { bars, items, profile } = useApp()
+  const [barId, setBarId] = useState(() => { try { return localStorage.getItem('bc_bar_' + profile?.id) || profile?.bar_id || bars[0]?.id || '' } catch { return bars[0]?.id || '' } })
   const [doc, setDoc] = useState<'req' | 'sr' | 'check'>('req')
   const [reqs, setReqs] = useState<Requisition[]>([])
   const [checks, setChecks] = useState<Barcheck[]>([])

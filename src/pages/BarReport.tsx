@@ -1,23 +1,23 @@
 import { useLive } from '../lib/live'
-import { mergeRows } from '../lib/mergeRows'
+import DecimalInput from '../components/DecimalInput'
+import { useReportSave, type Save } from '../lib/useReportSave'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Icon from '../components/Icon'
 import BookPanel from '../components/BookPanel'
 import { Logo } from '../components/ui'
 import { exportXlsx, fileName } from '../lib/excel'
 import { useApp } from '../lib/data'
+import { toast } from '../components/Toast'
 import { formFor, isPcs, type ReportData, type ReportRow } from '../lib/reportTemplate'
 import { supabase } from '../lib/supabase'
 import { round2, thaiDate } from '../lib/util'
 
-const num = (v: string): number | null => { if (v.trim() === '') return null; const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : null }
 const show = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(round2(v)))
 const hasValue = (r: ReportRow) => Object.values(r).some((v) => v !== null && v !== undefined && v !== '')
 /** oz รวม → [ขวด, oz] */
 const split = (oz: number, size: number): [number, number] => { const b = Math.floor(oz / size + 1e-9); return [b, round2(oz - b * size)] }
 const ozOf = (btl: number | null | undefined, oz: number | null | undefined, size: number) => (btl || 0) * size + (oz || 0)
 
-type Save = 'idle' | 'saving' | 'saved' | 'error'
 
 /**
  * BAR REPORT: ฟอร์มรายงานบาร์ประจำวันตามแบบกระดาษ (REV 1.01.2020) — กรอกในระบบได้เลย
@@ -38,8 +38,6 @@ export default function BarReport({ barId, date, canWrite }: { barId: string; da
   const dirty = useRef(false)
   const mine = useRef(new Set<string>()) // แถวที่เครื่องนี้แก้เอง
   const live_ = useLive()
-  const latest = useRef({ data, reportBy })
-  latest.current = { data, reportBy }
 
   useEffect(() => {
     let live = true
@@ -49,6 +47,7 @@ export default function BarReport({ barId, date, canWrite }: { barId: string; da
     ]).then(([cur, prev]: any[]) => {
       // กำลังกรอกค้างอยู่: ไม่ทับของในหน้าจอ รวมกับของเครื่องอื่นตอนบันทึกแทน
       if (!live || dirty.current) return
+      if (cur.error || prev.error) { toast('โหลดรายงานไม่สำเร็จ — ตรวจอินเทอร์เน็ต', true); setLoading(false); return }
       const saved: ReportData = cur.data?.[0]?.rows || {}
       const merged: ReportData = { ...saved }
       // Open = Closed ของรายงานวันก่อนหน้า (เฉพาะรายการที่ยังไม่มีข้อมูลวันนี้)
@@ -68,35 +67,13 @@ export default function BarReport({ barId, date, canWrite }: { barId: string; da
     return () => { live = false }
   }, [barId, date, groups, live_])
 
-  // บันทึกอัตโนมัติหลังหยุดพิมพ์ 1 วินาที
-  useEffect(() => {
-    if (!dirty.current || !canWrite) return
-    const t = setTimeout(async () => {
-      setSave('saving')
-      const sent = latest.current
-      const now = await supabase.from('bar_reports').select('rows').eq('bar_id', barId).eq('report_date', date)
-      if (now.error) { setSave('error'); return }
-      const rows: ReportData = {}
-      Object.entries(mergeRows(sent.data, now.data?.[0]?.rows || {}, mine.current)).forEach(([k, v]) => { if (hasValue(v)) rows[k] = v })
-      const by = latest.current.reportBy || profile?.full_name || ''
-      const { error } = await supabase.from('bar_reports').upsert(
-        [{ report_date: date, bar_id: barId, rows, report_by: by, created_by: profile?.id, updated_at: new Date().toISOString() }],
-        { onConflict: 'report_date,bar_id' },
-      )
-      if (error) { setSave('error'); console.error(error.message) } else {
-        // พิมพ์ต่อระหว่างบันทึก: ยังถือว่าค้าง รอบถัดไปจะบันทึกให้
-        if (latest.current.data === sent.data && latest.current.reportBy === sent.reportBy) { dirty.current = false; mine.current.clear() }
-        setSave('saved'); window.dispatchEvent(new Event('bc-refresh'))
-      }
-    }, 1000)
-    return () => clearTimeout(t)
-  }, [data, reportBy, canWrite, date, barId, profile])
+  useReportSave({ table: 'bar_reports', barId, date, canWrite, data, reportBy, userId: profile?.id, userName: profile?.full_name, has: hasValue, dirty, mine, setSave })
 
   const edit = (name: string, patch: ReportRow) => {
     dirty.current = true; mine.current.add(name); setSave('idle')
     setData((d) => ({ ...d, [name]: { ...d[name], ...patch } }))
   }
-  const num_ = (name: string, key: keyof ReportRow) => (e: React.ChangeEvent<HTMLInputElement>) => edit(name, { [key]: num(e.target.value) } as ReportRow)
+  const num_ = (name: string, key: keyof ReportRow) => (v: number | null) => edit(name, { [key]: v } as ReportRow)
 
   const calc = (name: string, size: number, minOz?: number) => {
     const r = data[name] || {}
@@ -143,7 +120,7 @@ export default function BarReport({ barId, date, canWrite }: { barId: string; da
 
   const cell = (name: string, key: keyof ReportRow, na = false) => na
     ? <td className="br-na" />
-    : <td className="br-in"><input inputMode="decimal" value={show((data[name] || {})[key] as number | null)} onChange={num_(name, key)} disabled={!canWrite} aria-label={key} /></td>
+    : <td className="br-in"><DecimalInput value={(data[name] || {})[key] as number | null} onValue={num_(name, key)} disabled={!canWrite} aria-label={key} /></td>
 
   const chip = !canWrite ? <span className="st-chip">ดูอย่างเดียว</span>
     : save === 'saving' ? <span className="st-chip">กำลังบันทึก...</span>
@@ -244,8 +221,8 @@ export default function BarReport({ barId, date, canWrite }: { barId: string; da
                         {cell(name, 'to')}
                         <td className="br-calc">{c.t2 ? show(c.t2[0]) : ''}</td>{pcs ? <td className="br-na" /> : <td className="br-calc">{c.t2 ? show(c.t2[1]) : ''}</td>}
                         {cell(name, 'sale')}
-                        <td className={'br-in' + (c.diff ? ' br-diff' : '')} title={c.diff ? `ผลต่างจากที่ควรเหลือ ${c.diff > 0 ? '+' : ''}${c.diff} ${pcs ? 'ชิ้น' : 'oz'}` : undefined}><input inputMode="decimal" value={show(r.cb)} onChange={num_(name, 'cb')} disabled={!canWrite} aria-label="cb" /></td>
-                        {pcs ? <td className="br-na" /> : <td className={'br-in' + (c.diff ? ' br-diff' : '')}><input inputMode="decimal" value={show(r.co)} onChange={num_(name, 'co')} disabled={!canWrite} aria-label="co" /></td>}
+                        <td className={'br-in' + (c.diff ? ' br-diff' : '')} title={c.diff ? `ผลต่างจากที่ควรเหลือ ${c.diff > 0 ? '+' : ''}${c.diff} ${pcs ? 'ชิ้น' : 'oz'}` : undefined}><DecimalInput value={r.cb} onValue={num_(name, 'cb')} disabled={!canWrite} aria-label="cb" /></td>
+                        {pcs ? <td className="br-na" /> : <td className={'br-in' + (c.diff ? ' br-diff' : '')}><DecimalInput value={r.co} onValue={num_(name, 'co')} disabled={!canWrite} aria-label="co" /></td>}
                         <td className="br-remark br-in">
                           <input className="br-text" value={r.rm || ''} onChange={(e) => edit(name, { rm: e.target.value })} disabled={!canWrite} placeholder={c.diff ? `${c.diff < 0 ? 'ขาด' : 'เกิน'} ${Math.abs(c.diff)} ${pcs ? 'ชิ้น' : 'oz'}` : c.low ? 'ควรเบิกเพิ่ม' : ''} aria-label="remark" />
                         </td>

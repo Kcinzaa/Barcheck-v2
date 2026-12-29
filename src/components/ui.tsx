@@ -1,3 +1,4 @@
+import DecimalInput from './DecimalInput'
 import Icon from './Icon'
 import type { ReactNode } from 'react'
 
@@ -38,7 +39,7 @@ export function Stepper({ value, onChange, max }: { value: number; onChange: (v:
   return (
     <div className="stepper">
       <button onClick={() => onChange(clamp(value - 1))} aria-label="ลด">−</button>
-      <input type="number" inputMode="decimal" step="any" value={value} onChange={(e) => onChange(clamp(parseFloat(e.target.value) || 0))} />
+      <DecimalInput value={value} max={max} onValue={(v) => { if (v) onChange(clamp(v)) }} onZero={() => onChange(0)} aria-label="จำนวน" />
       <button onClick={() => onChange(clamp(value + 1))} aria-label="เพิ่ม">+</button>
     </div>
   )

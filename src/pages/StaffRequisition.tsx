@@ -4,6 +4,7 @@ import ItemPickModal from '../components/ItemPickModal'
 import ParFillModal from '../components/ParFillModal'
 import SignPad from '../components/SignPad'
 import { Modal, Stepper } from '../components/ui'
+import DecimalInput from '../components/DecimalInput'
 import { toast } from '../components/Toast'
 import { useApp } from '../lib/data'
 import { supabase } from '../lib/supabase'
@@ -13,7 +14,8 @@ import type { Item, Requisition } from '../types'
 export default function StaffRequisition({ barId, date, canWrite }: { barId: string; date: string; canWrite: boolean }) {
   const { items, bars, profile, reloadItems } = useApp()
   const bar = bars.find((b) => b.id === barId)
-  const [draft, setDraft] = useState<Record<string, number>>({})
+  const draftKey = `bc_req_${profile?.id}_${barId}_${date}`
+  const [draft, setDraft] = useState<Record<string, number>>(() => { try { return JSON.parse(localStorage.getItem(draftKey) || '{}') } catch { return {} } })
   const [saved, setSaved] = useState<Requisition[]>([])
   const [approver, setApprover] = useState('')
   const [issuer, setIssuer] = useState('')
@@ -33,7 +35,10 @@ export default function StaffRequisition({ barId, date, canWrite }: { barId: str
     const sg = await supabase.from('requisition_signatures').select('*').eq('req_date', date).eq('bar_id', barId)
     setSigns(Object.fromEntries(((sg.data as { batch_id: string; signature: string }[]) || []).map((x) => [x.batch_id, x.signature])))
   }, [date, barId])
-  useEffect(() => { loadSaved(); setDraft({}) }, [loadSaved])
+  useEffect(() => { loadSaved() }, [loadSaved])
+  useEffect(() => {
+    try { if (Object.keys(draft).length) localStorage.setItem(draftKey, JSON.stringify(draft)); else localStorage.removeItem(draftKey) } catch { /* ignore */ }
+  }, [draft, draftKey])
   // ใบเบิกที่เครื่องอื่นส่งขึ้นเอง (ไม่ล้างใบที่กำลังกรอก)
   useEffect(() => { window.addEventListener('bc-refresh', loadSaved); return () => window.removeEventListener('bc-refresh', loadSaved) }, [loadSaved])
 
@@ -118,7 +123,7 @@ export default function StaffRequisition({ barId, date, canWrite }: { barId: str
                 <tr key={it.code}>
                   <td className="mono">{n}</td><td className="mono">{it.code}</td><td><span className="badge neutral">{it.grp}</span></td>
                   <td><b>{it.name}</b></td><td>{it.unit}</td><td className="r mono"><b>{it.soh}</b></td>
-                  <td className="r"><input className="num-cell" type="number" step="any" min="0" max={it.soh} value={qty} onChange={(e) => set(it.code, Math.min(it.soh, parseFloat(e.target.value) || 0))} /></td>
+                  <td className="r"><DecimalInput className="num-cell" value={qty} max={it.soh} onValue={(v) => { if (v) set(it.code, v) }} onZero={() => set(it.code, 0)} aria-label={'จำนวนเบิก ' + it.name} /></td>
                   <td><button className="btn btn-danger-outline btn-sm" onClick={() => set(it.code, 0)}>ลบ</button></td>
                 </tr>) }),
             ])}

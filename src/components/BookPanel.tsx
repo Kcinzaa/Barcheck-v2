@@ -1,3 +1,4 @@
+import { useLive } from '../lib/live'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Icon from './Icon'
 import { Modal } from './ui'
@@ -37,7 +38,8 @@ export default function BookPanel({ barId, canWrite, parGroups, onHand }: Props)
     if (error) { setMissing(true); setBooks([]); return }
     setMissing(false); setBooks((data as TransferBook[]) || [])
   }, [barId])
-  useEffect(() => { load() }, [load])
+  const tick = useLive()
+  useEffect(() => { load() }, [load, tick])
 
   const pars = useMemo(() => (parGroups || []).flatMap((g) => g.items.filter(([, , p]) => p?.max != null).map(([name, size, p]) => ({ name, size, max: p!.max as number, grp: g.name }))), [parGroups])
 
@@ -59,11 +61,13 @@ export default function BookPanel({ barId, canWrite, parGroups, onHand }: Props)
   const receive = async (v: { name: string; recv: number[]; note: string; sign: string }) => {
     if (!rcv) return
     const received_lines = rcv.lines.map((l, i) => ({ code: l.code, name: l.name, sent: l.qty, recv: v.recv[i] }))
+    const cur = await supabase.from('transfer_books').select('status').eq('id', rcv.id)
+    if (!cur.error && (cur.data as { status: string }[])?.[0]?.status !== 'booked') { toast('ใบนี้ถูกเซ็นรับหรือยกเลิกไปแล้ว', true); setRcv(null); load(); return }
     const base = { status: 'received', received_by: v.name, received_at: new Date().toISOString() }
-    let { error } = await supabase.from('transfer_books').update({ ...base, signature: v.sign, received_lines, receive_note: v.note || null }).eq('id', rcv.id)
+    let { error } = await supabase.from('transfer_books').update({ ...base, signature: v.sign, received_lines, receive_note: v.note || null }).eq('id', rcv.id).eq('status', 'booked')
     if (error && /column|schema cache/i.test(error.message)) {
       // ฐานข้อมูลยังไม่มีคอลัมน์ลายเซ็น — บันทึกการเซ็นรับแบบเดิมไปก่อน
-      const r2 = await supabase.from('transfer_books').update(base).eq('id', rcv.id)
+      const r2 = await supabase.from('transfer_books').update(base).eq('id', rcv.id).eq('status', 'booked')
       error = r2.error
       if (!error) toast('เซ็นรับแล้ว แต่ยังเก็บลายเซ็นไม่ได้ — ให้แอดมินรัน supabase/migration_book_signature.sql', true)
     } else if (!error) toast('เซ็นรับ ' + rcv.ref_no + ' แล้ว')

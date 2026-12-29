@@ -10,8 +10,9 @@ export let parTableMissing = false
 
 export async function loadPars(): Promise<ParSetting[]> {
   const { data, error } = await fetchRows<ParSetting>(() => supabase.from('par_settings').select('*').order('id'))
-  parTableMissing = !!error
-  saved = data || []
+  // โหลดไม่สำเร็จ: ใช้ค่าเดิมต่อ ไม่ย้อนกลับเป็นค่าตั้งต้น
+  parTableMissing = !!error && /does not exist/i.test(error.message)
+  if (!error) saved = data || []
   return saved
 }
 

@@ -70,8 +70,9 @@ export default function StaffBarcheck({ barId, date, canWrite }: { barId: string
   const rows: Item[] = useMemo(() => {
     const codes = new Set<string>([...prevClose.entries()].filter(([, v]) => v > 0).map(([k]) => k))
     reqToday.forEach((_, k) => codes.add(k)); done.forEach((_, k) => codes.add(k)); extra.forEach((k) => codes.add(k))
+    Object.entries(entries).forEach(([k, e]) => { if (e.spoil !== '' || e.sale !== '' || e.physBtl !== '' || e.physOz !== '') codes.add(k) })
     return items.filter((i) => codes.has(i.code))
-  }, [items, prevClose, reqToday, done, extra])
+  }, [items, prevClose, reqToday, done, extra, entries])
 
   const set = (code: string, patch: Partial<Entry>) => setEntries((e) => ({ ...e, [code]: { ...(e[code] || blank), ...patch } }))
 
@@ -166,7 +167,7 @@ export default function StaffBarcheck({ barId, date, canWrite }: { barId: string
       </div>
 
       <div className="check-list">
-        {shown.length === 0 && <div className="empty-box">{rows.length === 0 ? 'ยังไม่มีรายการให้นับ — เบิกของก่อน หรือเพิ่มสินค้าด้านบน' : 'ไม่มีรายการในมุมมองนี้'}</div>}
+        {shown.length === 0 && <div className="empty-box">{filter === 'todo' && rows.length > 0 && rows.every((r) => done.has(r.code)) ? 'ส่งผลเช็คครบทุกรายการแล้ว' : rows.length === 0 ? 'ยังไม่มีรายการให้นับ — เบิกของก่อน หรือเพิ่มสินค้าด้านบน' : 'ไม่มีรายการในมุมมองนี้'}</div>}
         {shown.map((it) => {
           const locked = done.get(it.code)
           const e = entries[it.code] || blank

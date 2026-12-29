@@ -5,7 +5,6 @@ import CountUp from '../components/CountUp'
 import { fetchRows } from '../lib/fetchAll'
 import { toast } from '../components/Toast'
 import DetailModal from '../components/DetailModal'
-import DatePicker from '../components/DatePicker'
 import Select from '../components/Select'
 import { rangeOf } from '../lib/hooks'
 import { useApp } from '../lib/data'
@@ -206,14 +205,9 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
     <div className="dash">
       {/* ---------- หัวหน้า + แถบควบคุม ---------- */}
       <div className="dx-head no-print">
-        <div className="dx-head-t"><h1>แดชบอร์ดภาพรวม</h1><p>ภาพรวมการขาย • สต็อก • การเบิก • ประสิทธิภาพบาร์{loading && ' · กำลังโหลด...'}</p></div>
+        <span className="dx-loading muted small">{loading ? 'กำลังโหลด...' : ''}</span>
         <div className="dx-head-r">
           <div className="dx-tabs">{([['day', 'รายวัน'], ['week', 'รายสัปดาห์'], ['month', 'รายเดือน']] as const).map(([id, l]) => <button key={id} className={range === id ? 'on' : ''} onClick={() => setRange(id)}>{l}</button>)}</div>
-          <div className="dx-date">
-            <button onClick={() => setDate(shiftDate(date, -1))} aria-label="วันก่อนหน้า"><Icon name="left" size={15} /></button>
-            <DatePicker value={date} max={todayBkk()} onChange={setDate} />
-            <button onClick={() => setDate(shiftDate(date, 1))} disabled={date >= todayBkk()} aria-label="วันถัดไป"><Icon name="right" size={15} /></button>
-          </div>
           <Select value={sel} onChange={setSel} minWidth={150} options={[{ value: 'ALL', label: 'ทุกบาร์' }, ...bars.map((x) => ({ value: x.id, label: x.name, sub: x.code }))]} />
           <button className="dx-btn" onClick={() => exportOverview(checks.filter((c) => inSel(c.bar_id)), reqs.filter((r) => inSel(r.bar_id)), byCode, barName, range === 'day' ? 'รายวัน' : range === 'week' ? '7วัน' : 'รายเดือน', range === 'month' ? date.slice(0, 7) : range === 'week' ? `${a}_${b}` : date)}><Icon name="download" size={15} />Excel</button>
           <button className="dx-btn" onClick={() => window.print()} aria-label="พิมพ์"><Icon name="printer" size={15} /></button>
