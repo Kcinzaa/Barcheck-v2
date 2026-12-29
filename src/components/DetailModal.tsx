@@ -1,3 +1,4 @@
+import { locale } from '../i18n/core'
 import { useMemo, useState } from 'react'
 import Select from './Select'
 import { Modal, Segmented } from './ui'
@@ -80,7 +81,7 @@ export default function DetailModal({ bars, items, reqs, checks, barId, date, pe
                 {selReqs.length === 0 && <tr><td colSpan={6} className="empty">ไม่มีข้อมูลการเบิก</td></tr>}
                 {selReqs.map((r) => {
                   const it = byCode.get(r.item_code)
-                  return <tr key={r.id}><td className="mono">{new Date(r.created_at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}</td>{barId === 'ALL' && <td>{barName(r.bar_id)}</td>}<td className="mono">{r.item_code}</td><td><b>{it?.name || r.item_code}</b></td><td>{it?.unit}</td><td className="r mono">{r.qty}</td></tr>
+                  return <tr key={r.id}><td className="mono">{new Date(r.created_at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}</td>{barId === 'ALL' && <td>{barName(r.bar_id)}</td>}<td className="mono">{r.item_code}</td><td><b>{it?.name || r.item_code}</b></td><td>{it?.unit}</td><td className="r mono">{r.qty}</td></tr>
                 })}
               </tbody>
             </table>

@@ -1,3 +1,4 @@
+import { tr } from '../i18n/core'
 import { useEffect, useState } from 'react'
 import Icon from './Icon'
 import { toast } from './Toast'
@@ -31,7 +32,7 @@ export default function NetBar({ user }: { user: string }) {
       {failed.map((p) => (
         <span key={p.id} className="net-fail">
           ส่งไม่ได้ ({p.rows[0]?.check_date}, {p.rows.length} รายการ): {p.error}
-          <button className="link" onClick={() => { if (confirm('ลบผลเช็คชุดนี้ทิ้ง? ข้อมูลที่นับจะหายและต้องนับใหม่')) dropPending(p.id) }}>ลบทิ้ง</button>
+          <button className="link" onClick={() => { if (confirm(tr('ลบผลเช็คชุดนี้ทิ้ง? ข้อมูลที่นับจะหายและต้องนับใหม่'))) dropPending(p.id) }}>ลบทิ้ง</button>
         </span>
       ))}
     </div>

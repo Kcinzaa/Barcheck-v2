@@ -1,3 +1,4 @@
+import { locale } from '../i18n/core'
 import { useLive } from '../lib/live'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Icon from '../components/Icon'
@@ -11,7 +12,7 @@ import type { Barcheck, Requisition } from '../types'
 
 const shiftMonth = (m: string, n: number) => { const d = new Date(m + '-15T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7) }
 const lastDay = (m: string) => { const d = new Date(shiftMonth(m, 1) + '-01T12:00:00Z'); d.setUTCDate(0); return d.toISOString().slice(0, 10) }
-const monthName = (m: string) => new Date(m + '-15T12:00:00Z').toLocaleDateString('th-TH', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+const monthName = (m: string) => new Date(m + '-15T12:00:00Z').toLocaleDateString(locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 interface Row { req: number; sales: number; cogs: number; spoil: number; variance: number }
 const zero = (): Row => ({ req: 0, sales: 0, cogs: 0, spoil: 0, variance: 0 })

@@ -1,3 +1,4 @@
+import { getLang } from '../i18n/core'
 import { useEffect, useRef, useState } from 'react'
 import Icon from './Icon'
 import { shiftDate, thaiDate } from '../lib/util'
@@ -40,7 +41,7 @@ export default function DatePicker({ value, max, onChange }: { value: string; ma
         <div className="dp-pop" role="dialog" aria-label="เลือกวันที่">
           <div className="dp-head">
             <button type="button" onClick={() => step(-1)} aria-label="เดือนก่อนหน้า"><Icon name="left" size={16} /></button>
-            <b>{MONTHS[m]} {y + 543}</b>
+            <b>{MONTHS[m]} {getLang() === 'en' ? y : y + 543}</b>
             <button type="button" onClick={() => step(1)} disabled={atMax} aria-label="เดือนถัดไป"><Icon name="right" size={16} /></button>
           </div>
           <div className="dp-grid dp-dow">{DOW.map((d) => <span key={d}>{d}</span>)}</div>

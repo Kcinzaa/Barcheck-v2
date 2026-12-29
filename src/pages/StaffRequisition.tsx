@@ -1,3 +1,4 @@
+import { locale } from '../i18n/core'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Icon from '../components/Icon'
 import ItemPickModal from '../components/ItemPickModal'
@@ -168,7 +169,7 @@ export default function StaffRequisition({ barId, date, canWrite }: { barId: str
             <details key={b[0].batch_id} className="sent-doc">
               <summary>
                 <span className="mono"><b>{b[0].doc_no}</b></span>
-                <span className="muted small">{new Date(b[0].created_at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น. · {b.length} รายการ · รวม {round2(b.reduce((s, r) => s + r.qty, 0))}{b[0].approver && ` · อนุมัติ: ${b[0].approver}`}{b[0].issuer && ` · จ่าย: ${b[0].issuer}`}</span>
+                <span className="muted small">{new Date(b[0].created_at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })} น. · {b.length} รายการ · รวม {round2(b.reduce((s, r) => s + r.qty, 0))}{b[0].approver && ` · อนุมัติ: ${b[0].approver}`}{b[0].issuer && ` · จ่าย: ${b[0].issuer}`}</span>
                 <span className="badge ok">ยืนยันแล้ว</span>
               </summary>
               {signs[b[0].batch_id] && <div className="rc-sig"><img src={signs[b[0].batch_id]} alt="ลายเซ็นผู้อนุมัติ" /></div>}

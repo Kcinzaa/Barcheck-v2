@@ -1,3 +1,4 @@
+import { locale } from '../i18n/core'
 import type { Item } from '../types'
 
 /** วันที่ปัจจุบันตามเวลาไทย (YYYY-MM-DD) */
@@ -8,7 +9,7 @@ export const shiftDate = (d: string, n: number) => {
   const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10)
 }
 export const thaiDate = (d: string) =>
-  new Date(d + 'T12:00:00Z').toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+  new Date(d + 'T12:00:00Z').toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 export const money = (n: number) =>
   (n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })

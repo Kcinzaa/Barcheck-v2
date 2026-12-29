@@ -1,7 +1,7 @@
 import type { IconName } from '../components/Icon'
 import type { Role } from '../types'
 
-export type PageId = 'dashboard' | 'req' | 'check' | 'report' | 'produce' | 'compare' | 'par' | 'cost' | 'history' | 'stock' | 'print' | 'users'
+export type PageId = 'dashboard' | 'req' | 'check' | 'report' | 'produce' | 'compare' | 'soh' | 'par' | 'cost' | 'history' | 'stock' | 'print' | 'users'
 export type NavGroup = 'work' | 'sup' | 'sys'
 
 export interface NavPage {
@@ -29,6 +29,7 @@ export const PAGES: NavPage[] = [
   { id: 'dashboard', label: 'แดชบอร์ดภาพรวม', short: 'แดชบอร์ด', sub: 'ข้อมูลทั้งระบบทุกบาร์ในหน้าเดียว — เบิกของ เช็คสต็อก BAR REPORT Book และคลัง', icon: 'dashboard', group: 'sup', roles: ['supervisor', 'admin'] },
   { id: 'compare', label: 'เปรียบเทียบยอดเบิก', short: 'เปรียบเทียบ', sub: '', icon: 'compare', group: 'sup', roles: ['supervisor', 'admin'] },
   { id: 'cost', label: 'ต้นทุนรายเดือน', short: 'ต้นทุน', sub: 'เทียบต้นทุน ยอดขาย ของเสีย และส่วนต่างของแต่ละบาร์', icon: 'chart', group: 'sup', roles: ['supervisor', 'admin'] },
+  { id: 'soh', label: 'ยอดคงเหลือบาร์ (SOH)', short: 'SOH', sub: 'ยอดคงเหลือทางบัญชีจากรายงาน SOH Control แยกตามบาร์', icon: 'file', group: 'sup', roles: ['supervisor', 'admin'] },
   { id: 'stock', label: 'คลังสินค้า', short: 'คลัง', sub: '', icon: 'warehouse', group: 'sup', roles: ['supervisor', 'admin'] },
   { id: 'print', label: 'พิมพ์เอกสาร', short: 'พิมพ์', sub: '', icon: 'printer', group: 'sup', roles: ['supervisor', 'admin'] },
   { id: 'par', label: 'ตั้งค่า Par', short: 'Par', sub: 'จำนวนที่แต่ละบาร์ควรมี ใช้กับ "เติมตาม Par" และการแจ้งเตือน', icon: 'layers', group: 'sys', roles: ['admin'] },

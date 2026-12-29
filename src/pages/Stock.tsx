@@ -1,3 +1,4 @@
+import { locale } from '../i18n/core'
 import { useLive } from '../lib/live'
 import Select from '../components/Select'
 import Icon from '../components/Icon'
@@ -152,7 +153,7 @@ export default function Stock({ editable }: { editable: boolean }) {
           {moves.length === 0 ? <div className="empty-box">ยังไม่มีการเคลื่อนไหวที่บันทึก</div> : (
             <div className="list">{moves.map((m) => (
               <div className="list-row" key={m.id}>
-                <div><b>{KIND[m.kind]}</b><div className="muted small">{new Date(m.created_at).toLocaleString('th-TH')}{m.note && ` · ${m.note}`}</div></div>
+                <div><b>{KIND[m.kind]}</b><div className="muted small">{new Date(m.created_at).toLocaleString(locale())}{m.note && ` · ${m.note}`}</div></div>
                 <span className={'var-pill ' + (m.qty < 0 ? 'neg' : 'pos')}>{m.qty > 0 ? '+' : ''}{m.qty}</span>
               </div>))}</div>
           )}

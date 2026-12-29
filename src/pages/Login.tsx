@@ -1,3 +1,5 @@
+import { tr } from '../i18n/core'
+import LangSwitch from '../i18n/LangSwitch'
 import { useState } from 'react'
 import { BeachBar } from '../components/Art'
 import { AppLogo } from '../components/ui'
@@ -21,6 +23,7 @@ export default function Login() {
 
   return (
     <main className="bc-login">
+      <div className="login-lang"><LangSwitch /></div>
       <BeachBar />
       <section className="bc-hello">
         <p className="bc-mark">KATATHANI<span>PHUKET BEACH RESORT</span></p>
@@ -49,7 +52,7 @@ export default function Login() {
             <b>โหมดเดโม (ข้อมูลอยู่ในเบราว์เซอร์)</b>
             <div>admin / admin123 · super / super123</div>
             <div>staff1 / staff123 (Coconut) · staff2 / staff123 (Mango)</div>
-            <a href="#" onClick={(e) => { e.preventDefault(); if (confirm('ล้างข้อมูลเดโมทั้งหมด?')) resetDemo() }}>รีเซ็ตข้อมูลเดโม</a>
+            <a href="#" onClick={(e) => { e.preventDefault(); if (confirm(tr('ล้างข้อมูลเดโมทั้งหมด?'))) resetDemo() }}>รีเซ็ตข้อมูลเดโม</a>
           </div>
         )}
       </form>

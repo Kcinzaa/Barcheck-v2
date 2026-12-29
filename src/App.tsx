@@ -22,6 +22,9 @@ import Compare from './pages/Compare'
 import CostReport from './pages/CostReport'
 import History from './pages/History'
 import ParSettings from './pages/ParSettings'
+import Soh from './pages/Soh'
+import LangSwitch from './i18n/LangSwitch'
+import { tr } from './i18n/core'
 import Dashboard from './pages/Dashboard'
 import Login from './pages/Login'
 import PrintDocs from './pages/PrintDocs'
@@ -128,7 +131,7 @@ export default function App() {
   const needBar = !!cur.needsBar && !barId
 
   const changePassword = async () => {
-    const p = prompt('รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)')
+    const p = prompt(tr('รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)'))
     if (!p) return
     if (p.length < 6) return toast('รหัสผ่านสั้นเกินไป', true)
     const { error } = await supabase.auth.updateUser({ password: p })
@@ -146,6 +149,7 @@ export default function App() {
         <SkyArt />
         <div className="top-brand"><AppLogo size={52} /><div><b>Barcheck</b><span>KATATHANI PHUKET BEACH RESORT</span></div></div>
         <Alerts barId={barId} tick={tick} onGo={(p, b) => { if (b) chooseBar(b); if (p === 'report' || p === 'check') setViewDate(todayBkk()); go(p) }} />
+        <LangSwitch />
         <div className="top-user">
           <button className="top-chip d-only" onClick={() => setUserOpen((v) => !v)} aria-haspopup="menu" aria-expanded={userOpen}>
             <span className="avatar" aria-hidden>{firstLetter(profile.full_name)}</span>
@@ -207,6 +211,7 @@ export default function App() {
               {cur.id === 'dashboard' && <div className="fill"><Dashboard date={viewDate} setDate={setViewDate} onOpen={(p, b) => { if (b) chooseBar(b); go(p) }} /></div>}
               {cur.id === 'compare' && <div className="fill"><Compare date={viewDate} /></div>}
               {cur.id === 'cost' && <div className="fill"><CostReport /></div>}
+              {cur.id === 'soh' && <div className="fill"><Soh /></div>}
               {cur.id === 'par' && profile.role === 'admin' && <div className="fill"><ParSettings /></div>}
               {cur.id === 'history' && <div className="fill"><History /></div>}
               {cur.id === 'stock' && <div className="fill"><Stock editable={profile.role === 'admin'} /></div>}

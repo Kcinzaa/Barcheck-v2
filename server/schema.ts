@@ -11,6 +11,7 @@ export const SQL_FILES = [
   'supabase/migration_round2.sql',
   'supabase/migration_round3.sql',
   'supabase/migration_par.sql',
+  'supabase/migration_soh.sql',
   'neon/90_grants.sql',
 ]
 
@@ -18,5 +19,5 @@ export const SQL_FILES = [
 export const TABLES: Record<string, string> = {
   bars: 'id', profiles: 'id', items: 'code', requisitions: 'id', barchecks: 'id', stock_movements: 'id',
   bar_reports: 'id', produce_reports: 'id', transfer_books: 'id', requisition_signatures: 'batch_id',
-  audit_log: 'id', item_barcodes: 'barcode', par_settings: 'id',
+  audit_log: 'id', item_barcodes: 'barcode', par_settings: 'id', soh_reports: 'id',
 }

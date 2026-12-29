@@ -1,3 +1,4 @@
+import { locale } from '../i18n/core'
 import { useLive } from '../lib/live'
 import { useEffect, useState } from 'react'
 import Select from '../components/Select'
@@ -52,7 +53,7 @@ export default function History() {
             <details key={l.id} className="sent-doc">
               <summary>
                 <span><b>{TABLES[l.tbl] || l.tbl}</b> · {title(l)}</span>
-                <span className="muted small">{(l.user_id && names.get(l.user_id)) || 'ระบบ'} · {new Date(l.at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })} · {ch.length} ช่อง</span>
+                <span className="muted small">{(l.user_id && names.get(l.user_id)) || 'ระบบ'} · {new Date(l.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })} · {ch.length} ช่อง</span>
                 <span className={'badge ' + (l.action === 'delete' ? 'err' : l.action === 'insert' ? 'ok' : 'warn')}>{ACTION[l.action]}</span>
               </summary>
               <div className="list">

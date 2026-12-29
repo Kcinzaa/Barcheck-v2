@@ -84,6 +84,16 @@ class Query implements PromiseLike<any> {
       }
       void opts; save(); return Promise.resolve({ data: rows, error: null })
     }
+    if (this.t === 'soh_reports') {
+      const role = me()?.role
+      if (role !== 'admin' && role !== 'supervisor') return Promise.resolve(err('permission denied'))
+      const t = (db.tables[this.t] ||= [])
+      rows.forEach((r) => {
+        const i = t.findIndex((x) => x.bar_id === r.bar_id && x.report_date === r.report_date)
+        if (i >= 0) Object.assign(t[i], r); else t.push({ id: uid(), created_at: new Date().toISOString(), ...r })
+      })
+      save(); return Promise.resolve({ data: rows, error: null })
+    }
     if (me()?.role !== 'admin') return Promise.resolve(err('permission denied'))
     if (this.t === 'par_settings') {
       const t = (db.tables[this.t] ||= [])

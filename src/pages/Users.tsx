@@ -1,3 +1,4 @@
+import { tr } from '../i18n/core'
 import { useLive } from '../lib/live'
 import Select from '../components/Select'
 import Icon from '../components/Icon'
@@ -44,7 +45,7 @@ export default function Users() {
     setAdding(false); setNu({ username: '', password: '', full_name: '', role: 'staff', bar_id: '' }); await load()
   }
   const resetPassword = async (u: Profile) => {
-    const p = prompt('ตั้งรหัสผ่านใหม่ให้ ' + u.username + ' (อย่างน้อย 6 ตัวอักษร)')
+    const p = prompt(tr('ตั้งรหัสผ่านใหม่ให้') + ' ' + u.username + ' ' + tr('(อย่างน้อย 6 ตัวอักษร)'))
     if (!p) return
     const err = await callAdmin({ action: 'reset_password', id: u.id, password: p })
     if (err) return toast(err, true)
