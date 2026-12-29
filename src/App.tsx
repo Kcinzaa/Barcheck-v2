@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Logo } from './components/ui'
+import { AppLogo } from './components/ui'
 import Icon from './components/Icon'
 import Alerts from './components/Alerts'
 import NetBar from './components/NetBar'
@@ -11,6 +11,7 @@ import SideMenu from './components/SideMenu'
 import { ToastHost, toast } from './components/Toast'
 import { useApp } from './lib/data'
 import { DEFAULT_PAGE, MOBILE_PRIMARY, pagesFor, type PageId } from './lib/nav'
+import { clearRoute, SyncRoute, useHashPage } from './lib/route'
 import { demo, supabase } from './lib/supabase'
 import { shiftDate, thaiDate, todayBkk } from './lib/util'
 
@@ -46,7 +47,8 @@ const ROLE_LABEL: Record<Role, string> = { staff: 'พนักงานบา�
  * มือถือ: แถบบนเล็ก + เมนูล่าง + แผง "เพิ่มเติม"
  */
 export default function App() {
-  const { session, profile, bars, loading, signOut } = useApp()
+  const { session, profile, bars, loading, signOut: endSession } = useApp()
+  const signOut = () => { clearRoute(); return endSession() }
   // บาร์/หน้าล่าสุดจำแยกตามผู้ใช้ (เครื่องที่หลายคนใช้ร่วมกัน คนถัดไปต้องไม่ได้บาร์ของคนก่อน)
   const [pickedBar, setPickedBar] = useState<{ uid: string; bar: string }>({ uid: '', bar: '' })
   const chooseBar = (id: string) => {
@@ -56,9 +58,11 @@ export default function App() {
   const [status, setStatus] = useState<Record<string, BarStatus>>({})
   const [tick, setTick] = useState(0)
   const [viewDate, setViewDate] = useState(todayBkk())
-  const [pageSel, setPageSel] = useState<{ uid: string; page: string }>({ uid: '', page: '' })
+  const hashPage = useHashPage()
   const [menuOpen, setMenuOpen] = useState(false)
   const [userOpen, setUserOpen] = useState(false)
+  // กดย้อนกลับขณะเมนูเปิดอยู่ ให้เมนูปิดตามไปด้วย
+  useEffect(() => { setMenuOpen(false); setUserOpen(false) }, [hashPage])
 
   useEffect(() => { const f = () => setTick((t) => t + 1); window.addEventListener('bc-refresh', f); return () => window.removeEventListener('bc-refresh', f) }, [])
 
@@ -102,11 +106,10 @@ export default function App() {
   const uid = profile.id
   const stored = (key: string) => { try { return localStorage.getItem(key + uid) || '' } catch { return '' } }
   const allowed = pagesFor(profile.role)
-  const page = pageSel.uid === uid ? pageSel.page : stored('bc_page_')
+  const page = hashPage || stored('bc_page_')
   const cur = allowed.find((p) => p.id === page) || allowed.find((p) => p.id === DEFAULT_PAGE[profile.role]) || allowed[0]
   const go = (id: PageId) => {
-    setPageSel({ uid, page: id }); setMenuOpen(false); window.scrollTo(0, 0)
-    try { localStorage.setItem('bc_page_' + uid, id) } catch { /* ignore */ }
+    window.location.hash = id; setMenuOpen(false); window.scrollTo(0, 0)
   }
   const canWriteDate = viewDate === todayBkk() || profile.role === 'admin'
   const barId = (pickedBar.uid === uid ? pickedBar.bar : stored('bc_bar_')) || profile.bar_id || ''
@@ -126,9 +129,10 @@ export default function App() {
 
   return (
     <div className="app">
+      <SyncRoute page={cur.id} uid={uid} />
       <header className="bar-top no-print">
         <SkyArt />
-        <div className="top-brand"><Logo size={44} /><div><b>Barcheck</b><span>KATATHANI PHUKET BEACH RESORT</span></div></div>
+        <div className="top-brand"><AppLogo size={52} /><div><b>Barcheck</b><span>KATATHANI PHUKET BEACH RESORT</span></div></div>
         <div className="top-date d-only"><Icon name="calendar" size={18} />{thaiDate(todayBkk())}</div>
         <Alerts barId={barId} tick={tick} onGo={(p, b) => { if (b) chooseBar(b); if (p === 'report' || p === 'check') setViewDate(todayBkk()); go(p) }} />
         <div className="top-user">

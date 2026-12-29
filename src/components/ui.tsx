@@ -52,3 +52,6 @@ export const Logo = ({ size = 34 }: { size?: number }) => (
     <path d="M 116 14 L 143 14 L 143 18 L 138 19 L 138 56 L 176 19 L 170 18 L 170 14 L 196 14 L 196 18 L 188 19 L 154 52 L 195 99 L 203 101 L 203 105 L 175 105 L 175 101 L 180 100 L 144 59 L 138 65 L 138 100 L 144 101 L 144 105 L 116 105 L 116 101 L 122 100 L 122 19 L 116 18 Z" fill="#6E1E28" stroke="#fff" strokeWidth="1.8" strokeLinejoin="round" />
   </svg>
 )
+
+/** ไอคอนของแอป (ตัวเดียวกับบนหน้าจอมือถือ) ส่วนเอกสารพิมพ์ยังใช้โลโก้ของโรงแรม (Logo) */
+export const AppLogo = ({ size = 44 }: { size?: number }) => <img src="/icons/icon.svg?v=2" width={size} height={size} alt="" />

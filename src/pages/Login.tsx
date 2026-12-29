@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Logo } from '../components/ui'
+import { AppLogo } from '../components/ui'
 import { demo, supabase, usernameToEmail } from '../lib/supabase'
 import { resetDemo } from '../lib/mock'
 
@@ -21,7 +21,7 @@ export default function Login() {
     <div className="auth-shell">
       <form className="auth-card" onSubmit={submit}>
         <div className="login-brand">
-          <Logo size={62} />
+          <AppLogo size={84} />
           <div className="wordmark">KATATHANI</div>
           <div className="wordmark-sub">PHUKET BEACH RESORT</div>
           <h1>Barcheck</h1>
