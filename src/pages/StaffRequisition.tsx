@@ -185,8 +185,8 @@ export default function StaffRequisition({ barId, date, canWrite }: { barId: str
 
       <div className="m-only m-actionbar no-print">
         <button className="btn btn-soft" onClick={() => setPicking(true)}><Icon name="plus" size={18} /> เลือกสินค้า</button>
-        <button className="btn btn-ghost m-clear" disabled={!canWrite} onClick={() => setParFill(true)} aria-label="เติมตาม Par">Par</button>
-        {lines.length > 0 && <button className="btn btn-ghost m-clear" onClick={() => setDraft({})} aria-label="ล้างรายการ">ล้าง</button>}
+        <button className="btn btn-ghost m-clear" disabled={!canWrite} onClick={() => setParFill(true)} aria-label="เติมตาม Par"><Icon name="layers" size={16} /> เติม Par</button>
+        {lines.length > 0 && <button className="btn btn-ghost m-clear" onClick={() => setDraft({})} aria-label="ล้างรายการ"><Icon name="x" size={16} /> ล้าง</button>}
         <button className="btn btn-primary" disabled={!lines.length || !canWrite} onClick={() => setConfirm(true)}>ยืนยันการเบิก{lines.length ? ' (' + lines.length + ')' : ''}</button>
       </div>
 

@@ -1664,7 +1664,7 @@ table.br th, table.br tr.br-cat td { background: #e6f1f7; }
 .nv-item, .nv-item:last-child:nth-child(odd) { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: clamp(34px, calc((100vh - 200px) / 15), 42px); padding: 0 12px; border: 0; border-radius: 10px; background: transparent; box-shadow: none; font-size: 14px; font-weight: 600; text-align: left; }
 .nv-item .ico { width: 19px; height: 19px; flex: none; }
 .nv-item:hover:not(.on) { background: var(--soft); transform: none; }
-.nv-item.on { background: #0b5f73; color: #fff; box-shadow: inset 3px 0 0 var(--accent); }
+.nv .nv-nav .nv-item.on { background: #0b5f73; color: #fff; box-shadow: inset 3px 0 0 var(--accent); }
 .nv-item.on .ico { color: #fff; }
 .nv-item.on::after { content: none; }
 .nv-foot { margin: 0 -10px; }
@@ -1738,3 +1738,26 @@ table.br th, table.br tr.br-cat td { background: #e6f1f7; }
   .dx-head-r .dx-btn { width: 100%; padding: 0; justify-content: center; font-size: 0; }
   .paper .table-wrap th, .paper .table-wrap td { padding: 8px 6px; white-space: normal; }
 }
+
+/* แถบปุ่มใบเบิกบนมือถือ: ปุ่มรองแบ่งกว้างเท่ากันแถวบน ปุ่มยืนยันเต็มแถวล่าง ไม่ล้นจอ */
+@media (max-width: 900px) {
+  .fill .m-actionbar { flex-wrap: wrap; gap: 8px; left: 8px; right: 8px; bottom: calc(80px + env(safe-area-inset-bottom)); padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 10px 28px -12px rgba(14,80,110,.45); }
+  .fill .m-actionbar .btn:not(.btn-sm) { flex: 1 1 0; min-width: 0; height: 44px; min-height: 44px; padding: 0 6px; font-size: 14px; border-radius: 12px; box-shadow: none; overflow: hidden; }
+  .fill .m-actionbar .btn-primary:not(.btn-sm) { flex: 1 0 100%; height: 48px; min-height: 48px; font-size: 16px; }
+  .fill .m-lines { padding-bottom: 0; }
+  .fill .req-right { margin-bottom: 140px; }
+}
+@media (min-width: 761px) and (max-width: 900px) { .fill .m-actionbar { left: 50%; right: auto; width: 744px; } }
+
+/* จอแคบมาก: ข้อความปุ่มไม่ถูกตัด */
+@media (max-width: 360px) {
+  .fill .m-actionbar .btn:not(.btn-sm) { font-size: 13px; gap: 4px; padding: 0 2px; }
+  .fill .m-actionbar .btn-primary:not(.btn-sm) { font-size: 15px; }
+  .m-nav { left: 4px; right: 4px; padding: 4px 2px; gap: 0; }
+  .m-nav button { font-size: 10px; padding-left: 0; padding-right: 0; }
+  .m-toggle { flex-wrap: wrap; gap: 4px; }
+  .m-toggle .mono { white-space: nowrap; }
+}
+
+/* หน้าที่ไม่มีคำอธิบายใต้ชื่อ: ชื่อหน้าอยู่กึ่งกลางไอคอน */
+@media (min-width: 901px) { .ph-text:not(:has(p)) { padding-top: 9px; } }
