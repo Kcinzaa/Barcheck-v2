@@ -142,7 +142,7 @@ export default function App() {
         <div className="top-user">
           <button className="top-chip d-only" onClick={() => setUserOpen((v) => !v)} aria-haspopup="menu" aria-expanded={userOpen}>
             <span className="avatar" aria-hidden>{firstLetter(profile.full_name)}</span>
-            <span className="top-user-info"><b>{profile.full_name}</b><span>{ROLE_LABEL[profile.role]}</span></span>
+            <span className="top-user-info"><b>{profile.full_name}</b><span>{ROLE_LABEL[profile.role]} · @{profile.username}</span></span>
             <Icon name="chevron" size={16} />
           </button>
           <button className="avatar m-only" onClick={() => setMenuOpen(true)} aria-label="เมนูและบัญชีของฉัน">{firstLetter(profile.full_name)}</button>
