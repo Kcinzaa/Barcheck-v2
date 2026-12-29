@@ -161,3 +161,16 @@ describe('LINE และสำรองข้อมูล', () => {
     expect((await call('sam', { action: 'backupList' })).status).toBe(403)
   })
 })
+
+describe('อัปเดตเอง', () => {
+  it('ตัวเลขเวอร์ชันเปลี่ยนเมื่อมีการบันทึก ไม่เปลี่ยนเมื่อแค่อ่าน และต้องล็อกอิน', async () => {
+    const read = async () => { await pgl.query('select pg_stat_force_next_flush()'); return (await call('boss', { action: 'version' })).data as string }
+    await read()
+    const before = await read()
+    await query('boss', { table: 'items', op: 'select' })
+    expect(await read()).toBe(before)
+    await query('boss', { table: 'items', op: 'insert', values: { code: 'V1', grp: 'BEER', name: 'Version' } })
+    expect(await read()).not.toBe(before)
+    expect((await call('nobody', { action: 'version' })).status).toBe(401)
+  })
+})

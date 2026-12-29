@@ -1,3 +1,4 @@
+import { useLive } from '../lib/live'
 import Select from '../components/Select'
 import Icon from '../components/Icon'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -41,7 +42,8 @@ export default function Stock({ editable }: { editable: boolean }) {
     const { data } = await supabase.from('stock_movements').select('*').eq('item_code', code).order('created_at', { ascending: false }).limit(50)
     setMoves((data as StockMovement[]) || [])
   }, [])
-  useEffect(() => { if (hist) loadMoves(hist.code) }, [hist, loadMoves])
+  const tick = useLive()
+  useEffect(() => { if (hist) loadMoves(hist.code) }, [hist, loadMoves, tick])
   useEffect(() => setPage(1), [q, cat, sf, sort])
 
   const move = async (it: Item, kind: 'receive' | 'writeoff' | 'adjust', qty: number, note = '') => {

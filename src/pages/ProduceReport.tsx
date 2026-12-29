@@ -1,3 +1,5 @@
+import { useLive } from '../lib/live'
+import { mergeRows } from '../lib/mergeRows'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Icon from '../components/Icon'
 import { Logo } from '../components/ui'
@@ -35,6 +37,8 @@ export default function ProduceReport({ barId, date, canWrite }: { barId: string
   const [q, setQ] = useState('')
   const [onlyNeed, setOnlyNeed] = useState(false)
   const dirty = useRef(false)
+  const mine = useRef(new Set<string>()) // แถวที่เครื่องนี้แก้เอง
+  const live_ = useLive()
   const latest = useRef({ data, reportBy })
   latest.current = { data, reportBy }
 
@@ -44,7 +48,8 @@ export default function ProduceReport({ barId, date, canWrite }: { barId: string
       supabase.from('produce_reports').select('*').eq('bar_id', barId).eq('report_date', date),
       supabase.from('produce_reports').select('*').eq('bar_id', barId).lt('report_date', date).order('report_date', { ascending: false }).limit(1),
     ]).then(([cur, prev]: any[]) => {
-      if (!live) return
+      // กำลังกรอกค้างอยู่: ไม่ทับของในหน้าจอ รวมกับของเครื่องอื่นตอนบันทึกแทน
+      if (!live || dirty.current) return
       if (cur.error) { setMissing(true); setLoading(false); return }
       const merged: ProduceData = { ...(cur.data?.[0]?.rows || {}) }
       const pv: ProduceData = prev.data?.[0]?.rows || {}
@@ -56,24 +61,31 @@ export default function ProduceReport({ barId, date, canWrite }: { barId: string
       setData(merged); setReportBy(cur.data?.[0]?.report_by || ''); setLoading(false)
     })
     return () => { live = false }
-  }, [barId, date])
+  }, [barId, date, live_])
 
   useEffect(() => {
     if (!dirty.current || !canWrite) return
     const t = setTimeout(async () => {
       setSave('saving')
+      const sent = latest.current
+      const now = await supabase.from('produce_reports').select('rows').eq('bar_id', barId).eq('report_date', date)
+      if (now.error) { setSave('error'); return }
       const rows: ProduceData = {}
-      Object.entries(latest.current.data).forEach(([k, v]) => { if (has(v)) rows[k] = v })
+      Object.entries(mergeRows(sent.data, now.data?.[0]?.rows || {}, mine.current)).forEach(([k, v]) => { if (has(v)) rows[k] = v })
       const { error } = await supabase.from('produce_reports').upsert(
         [{ report_date: date, bar_id: barId, rows, report_by: latest.current.reportBy || profile?.full_name || '', created_by: profile?.id, updated_at: new Date().toISOString() }],
         { onConflict: 'report_date,bar_id' },
       )
-      if (error) { setSave('error'); console.error(error.message) } else { dirty.current = false; setSave('saved'); window.dispatchEvent(new Event('bc-refresh')) }
+      if (error) { setSave('error'); console.error(error.message) } else {
+        // พิมพ์ต่อระหว่างบันทึก: ยังถือว่าค้าง รอบถัดไปจะบันทึกให้
+        if (latest.current.data === sent.data && latest.current.reportBy === sent.reportBy) { dirty.current = false; mine.current.clear() }
+        setSave('saved'); window.dispatchEvent(new Event('bc-refresh'))
+      }
     }, 1000)
     return () => clearTimeout(t)
   }, [data, reportBy, canWrite, date, barId, profile])
 
-  const edit = (no: string, patch: ProduceRow) => { dirty.current = true; setSave('idle'); setData((d) => ({ ...d, [no]: { ...d[no], ...patch } })) }
+  const edit = (no: string, patch: ProduceRow) => { mine.current.add(no); dirty.current = true; setSave('idle'); setData((d) => ({ ...d, [no]: { ...d[no], ...patch } })) }
 
   /** ที่ควรเหลือ = Open + ซื้อ + รับเข้า − โอนออก − ทิ้ง − ขาย · ส่วนต่าง = คงเหลือจริง − ที่ควรเหลือ · ต้องเบิก = Par − คงเหลือจริง */
   const calc = (no: string) => {

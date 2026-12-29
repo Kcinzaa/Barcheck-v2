@@ -76,6 +76,10 @@ class Query implements PromiseLike<Result> {
 
 export const apiClient = {
   from: (table: string) => new Query(table),
+  async version(): Promise<string | null> {
+    const out = await call({ action: 'version' })
+    return out.error ? null : out.data
+  },
   auth: {
     async signInWithPassword({ email, password }: { email: string; password: string }) {
       const out = await call({ action: 'signIn', email, password })

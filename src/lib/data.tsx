@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import type { Session } from './apiClient'
 import { supabase } from './supabase'
 import { loadPars } from './par'
+import { watch } from './watch'
 import type { Bar, Item, Profile } from '../types'
 
 interface Ctx {
@@ -23,9 +24,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<Item[]>([])
   const [loading, setLoading] = useState(true)
 
+  // ไม่เปลี่ยนค่าถ้าข้อมูลเหมือนเดิม หน้าจอจะได้ไม่โหลดซ้ำโดยไม่จำเป็น
+  const keep = <T,>(next: T) => <C,>(cur: C): C | T => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next)
+
   const reloadItems = useCallback(async () => {
     const { data } = await supabase.from('items').select('*').order('grp').order('name')
-    setItems((data as Item[]) || [])
+    if (data) setItems(keep(data as Item[]))
   }, [])
 
   useEffect(() => {
@@ -47,6 +51,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await Promise.all([reloadItems(), loadPars()])
       setLoading(false)
     })()
+  }, [session, reloadItems])
+
+  // ข้อมูลที่เครื่องอื่นบันทึกขึ้นเองภายในไม่กี่วินาที
+  useEffect(() => {
+    const version = (supabase as { version?: () => Promise<string | null> }).version
+    if (!session || !version) return
+    return watch(version, () => window.dispatchEvent(new Event('bc-refresh')))
+  }, [session])
+
+  useEffect(() => {
+    if (!session) return
+    const reload = async () => {
+      const [p, b] = await Promise.all([
+        supabase.from('profiles').select('*').eq('id', session.user.id).single(),
+        supabase.from('bars').select('*').order('sort'),
+      ])
+      if (p.data) setProfile(keep(p.data as Profile))
+      if (b.data) setBars(keep(b.data as Bar[]))
+      await Promise.all([reloadItems(), loadPars()])
+    }
+    window.addEventListener('bc-refresh', reload)
+    return () => window.removeEventListener('bc-refresh', reload)
   }, [session, reloadItems])
 
   const signOut = async () => {

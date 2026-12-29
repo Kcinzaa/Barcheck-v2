@@ -1,3 +1,4 @@
+import { useLive } from '../lib/live'
 import Select from '../components/Select'
 import Icon from '../components/Icon'
 import { useEffect, useState } from 'react'
@@ -54,7 +55,8 @@ export default function Users() {
     const { data } = await supabase.from('profiles').select('*').order('username')
     setUsers((data as Profile[]) || [])
   }
-  useEffect(() => { load() }, [])
+  const tick = useLive()
+  useEffect(() => { load() }, [tick])
 
   const patch = (id: string, p: Partial<Profile>) => setEdit((e) => ({ ...e, [id]: { ...e[id], ...p } }))
   const save = async (id: string) => {

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useLive } from './live'
 import { supabase } from './supabase'
 import type { Barcheck, Requisition } from '../types'
 
@@ -16,15 +17,19 @@ export function usePeriodData(date: string, period: Period) {
   const [reqs, setReqs] = useState<Requisition[]>([])
   const [checks, setChecks] = useState<Barcheck[]>([])
   const [loading, setLoading] = useState(true)
+  const tick = useLive()
+  const shownFor = useRef('')
   useEffect(() => {
     const [a, b] = rangeOf(date, period)
     let live = true
-    setLoading(true)
+    const key = date + period
+    if (shownFor.current !== key) setLoading(true)
+    shownFor.current = key
     Promise.all([
       supabase.from('requisitions').select('*').gte('req_date', a).lte('req_date', b).order('created_at'),
       supabase.from('barchecks').select('*').gte('check_date', a).lte('check_date', b).order('created_at'),
     ]).then(([r, c]: any[]) => { if (!live) return; setReqs(r.data || []); setChecks(c.data || []); setLoading(false) })
     return () => { live = false }
-  }, [date, period])
+  }, [date, period, tick])
   return { reqs, checks, loading }
 }

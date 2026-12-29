@@ -1,3 +1,4 @@
+import { useLive } from '../lib/live'
 import { useEffect, useState } from 'react'
 import Select from '../components/Select'
 import { useApp } from '../lib/data'
@@ -23,13 +24,14 @@ export default function History() {
   const [missing, setMissing] = useState(false)
   const [names, setNames] = useState<Map<string, string>>(new Map())
   useEffect(() => { supabase.from('profiles').select('id,full_name').then((r: any) => setNames(new Map((r.data || []).map((x: any) => [x.id, x.full_name])))) }, [])
+  const tick = useLive()
   useEffect(() => {
     let live = true
     let q = supabase.from('audit_log').select('*')
     if (tbl !== 'ALL') q = q.eq('tbl', tbl)
     q.order('at', { ascending: false }).limit(200).then((r: any) => { if (live) { setMissing(!!r.error); setLogs(r.data || []) } })
     return () => { live = false }
-  }, [tbl])
+  }, [tbl, tick])
 
   const itemName = (code: string) => items.find((i) => i.code === code)?.name
   const label = (k: string) => k.startsWith('rows.') ? itemName(k.slice(5)) || k.slice(5) : FIELDS[k] || k

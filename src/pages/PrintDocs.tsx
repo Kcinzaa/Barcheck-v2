@@ -1,3 +1,4 @@
+import { useLive } from '../lib/live'
 import Select from '../components/Select'
 import Icon from '../components/Icon'
 import { useEffect, useMemo, useState } from 'react'
@@ -16,13 +17,14 @@ export default function PrintDocs({ date }: { date: string }) {
   const [reqs, setReqs] = useState<Requisition[]>([])
   const [checks, setChecks] = useState<Barcheck[]>([])
 
+  const tick = useLive()
   useEffect(() => {
     if (!barId) return
     Promise.all([
       supabase.from('requisitions').select('*').eq('req_date', date).eq('bar_id', barId).order('created_at'),
       supabase.from('barchecks').select('*').eq('check_date', date).eq('bar_id', barId),
     ]).then(([r, c]: any[]) => { setReqs(r.data || []); setChecks(c.data || []) })
-  }, [date, barId])
+  }, [date, barId, tick])
 
   const [names, setNames] = useState<Map<string, string>>(new Map())
   useEffect(() => { supabase.from('profiles').select('id,full_name').then((r: any) => setNames(new Map((r.data || []).map((x: any) => [x.id, x.full_name])))) }, [])

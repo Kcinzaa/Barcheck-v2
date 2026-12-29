@@ -1,3 +1,5 @@
+import { useLive } from '../lib/live'
+import { mergeRows } from '../lib/mergeRows'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Icon from '../components/Icon'
 import BookPanel from '../components/BookPanel'
@@ -34,6 +36,8 @@ export default function BarReport({ barId, date, canWrite }: { barId: string; da
   const [loading, setLoading] = useState(true)
   const [save, setSave] = useState<Save>('idle')
   const dirty = useRef(false)
+  const mine = useRef(new Set<string>()) // แถวที่เครื่องนี้แก้เอง
+  const live_ = useLive()
   const latest = useRef({ data, reportBy })
   latest.current = { data, reportBy }
 
@@ -43,7 +47,8 @@ export default function BarReport({ barId, date, canWrite }: { barId: string; da
       supabase.from('bar_reports').select('*').eq('bar_id', barId).eq('report_date', date),
       supabase.from('bar_reports').select('*').eq('bar_id', barId).lt('report_date', date).order('report_date', { ascending: false }).limit(1),
     ]).then(([cur, prev]: any[]) => {
-      if (!live) return
+      // กำลังกรอกค้างอยู่: ไม่ทับของในหน้าจอ รวมกับของเครื่องอื่นตอนบันทึกแทน
+      if (!live || dirty.current) return
       const saved: ReportData = cur.data?.[0]?.rows || {}
       const merged: ReportData = { ...saved }
       // Open = Closed ของรายงานวันก่อนหน้า (เฉพาะรายการที่ยังไม่มีข้อมูลวันนี้)
@@ -61,27 +66,34 @@ export default function BarReport({ barId, date, canWrite }: { barId: string; da
       setLoading(false)
     })
     return () => { live = false }
-  }, [barId, date, groups])
+  }, [barId, date, groups, live_])
 
   // บันทึกอัตโนมัติหลังหยุดพิมพ์ 1 วินาที
   useEffect(() => {
     if (!dirty.current || !canWrite) return
     const t = setTimeout(async () => {
       setSave('saving')
+      const sent = latest.current
+      const now = await supabase.from('bar_reports').select('rows').eq('bar_id', barId).eq('report_date', date)
+      if (now.error) { setSave('error'); return }
       const rows: ReportData = {}
-      Object.entries(latest.current.data).forEach(([k, v]) => { if (hasValue(v)) rows[k] = v })
+      Object.entries(mergeRows(sent.data, now.data?.[0]?.rows || {}, mine.current)).forEach(([k, v]) => { if (hasValue(v)) rows[k] = v })
       const by = latest.current.reportBy || profile?.full_name || ''
       const { error } = await supabase.from('bar_reports').upsert(
         [{ report_date: date, bar_id: barId, rows, report_by: by, created_by: profile?.id, updated_at: new Date().toISOString() }],
         { onConflict: 'report_date,bar_id' },
       )
-      if (error) { setSave('error'); console.error(error.message) } else { dirty.current = false; setSave('saved'); window.dispatchEvent(new Event('bc-refresh')) }
+      if (error) { setSave('error'); console.error(error.message) } else {
+        // พิมพ์ต่อระหว่างบันทึก: ยังถือว่าค้าง รอบถัดไปจะบันทึกให้
+        if (latest.current.data === sent.data && latest.current.reportBy === sent.reportBy) { dirty.current = false; mine.current.clear() }
+        setSave('saved'); window.dispatchEvent(new Event('bc-refresh'))
+      }
     }, 1000)
     return () => clearTimeout(t)
   }, [data, reportBy, canWrite, date, barId, profile])
 
   const edit = (name: string, patch: ReportRow) => {
-    dirty.current = true; setSave('idle')
+    dirty.current = true; mine.current.add(name); setSave('idle')
     setData((d) => ({ ...d, [name]: { ...d[name], ...patch } }))
   }
   const num_ = (name: string, key: keyof ReportRow) => (e: React.ChangeEvent<HTMLInputElement>) => edit(name, { [key]: num(e.target.value) } as ReportRow)

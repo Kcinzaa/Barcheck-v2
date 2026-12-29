@@ -1,3 +1,4 @@
+import { useLive } from '../lib/live'
 import { useEffect, useMemo, useState } from 'react'
 import Select from '../components/Select'
 import { Segmented } from '../components/ui'
@@ -26,7 +27,8 @@ export default function ParSettings() {
   const form = baseForm(bar)
   const tab = form.par ? kind : 'produce'
 
-  useEffect(() => { loadPars().then(() => setVer((v) => v + 1)) }, [])
+  const tick = useLive()
+  useEffect(() => { loadPars().then(() => setVer((v) => v + 1)) }, [tick])
   useEffect(() => setEdits({}), [barId, tab])
 
   const rows: Row[] = useMemo(() => {

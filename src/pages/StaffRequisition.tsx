@@ -34,6 +34,8 @@ export default function StaffRequisition({ barId, date, canWrite }: { barId: str
     setSigns(Object.fromEntries(((sg.data as { batch_id: string; signature: string }[]) || []).map((x) => [x.batch_id, x.signature])))
   }, [date, barId])
   useEffect(() => { loadSaved(); setDraft({}) }, [loadSaved])
+  // ใบเบิกที่เครื่องอื่นส่งขึ้นเอง (ไม่ล้างใบที่กำลังกรอก)
+  useEffect(() => { window.addEventListener('bc-refresh', loadSaved); return () => window.removeEventListener('bc-refresh', loadSaved) }, [loadSaved])
 
   const byCode = useMemo(() => new Map(items.map((i) => [i.code, i])), [items])
   const lines = Object.entries(draft)

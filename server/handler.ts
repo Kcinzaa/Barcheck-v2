@@ -127,6 +127,12 @@ export async function handleDb(req: Request, db: Db): Promise<Response> {
     }
     if (!user) return fail(req, 401, 'กรุณาเข้าสู่ระบบใหม่')
 
+    // ตัวเลขที่เพิ่มขึ้นทุกครั้งที่มีการเขียนตารางใน public (จากแอป, LINE หรือแก้ตรง) หน้าเว็บใช้ดูว่าต้องโหลดใหม่ไหม
+    if (body.action === 'version') {
+      const row = await one<{ v: string }>(db, "select coalesce(sum(n_tup_ins + n_tup_upd + n_tup_del), 0)::text as v from pg_stat_user_tables where schemaname = 'public'")
+      return reply(req, 200, { data: row!.v })
+    }
+
     if (body.action === 'query') {
       const spec = body.query ?? {}
       const q = buildQuery(spec)

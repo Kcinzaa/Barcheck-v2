@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useLive } from '../lib/live'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Icon from '../components/Icon'
 import { toast } from '../components/Toast'
 import { useApp } from '../lib/data'
@@ -25,9 +26,12 @@ export default function CostReport() {
   const [prev, setPrev] = useState<Data | null>(null)
   const byCode = useMemo(() => new Map(items.map((i) => [i.code, i])), [items])
 
+  const tick = useLive()
+  const shownFor = useRef('')
   useEffect(() => {
     let live = true
-    setCur(null); setPrev(null)
+    if (shownFor.current !== month) { setCur(null); setPrev(null) }
+    shownFor.current = month
     const load = async (m: string): Promise<Data> => {
       const a = m + '-01', b = lastDay(m)
       const [reqs, checks] = await Promise.all([
@@ -40,7 +44,7 @@ export default function CostReport() {
       .then(([c, p]) => { if (live) { setCur(c); setPrev(p) } })
       .catch((e) => toast('โหลดรายงานไม่สำเร็จ: ' + e.message, true))
     return () => { live = false }
-  }, [month])
+  }, [month, tick])
 
   const sum = (d: Data | null) => {
     const per = new Map<string, Row>(); const reasons = new Map<string, number>()

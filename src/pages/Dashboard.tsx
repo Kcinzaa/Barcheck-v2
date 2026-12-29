@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useLive } from '../lib/live'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Icon, { type IconName } from '../components/Icon'
 import CountUp from '../components/CountUp'
 import { fetchRows } from '../lib/fetchAll'
@@ -54,9 +55,13 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
   const t0 = shiftDate(date, -13)
   const prevWord = range === 'day' ? 'วันก่อน' : range === 'week' ? '7 วันก่อน' : 'เดือนก่อน'
 
+  const tick = useLive()
+  const shownFor = useRef('')
   useEffect(() => {
     let live = true
-    setLoading(true)
+    const key = [a, b, pa, pb, t0, date].join()
+    if (shownFor.current !== key) setLoading(true) // โหลดเงียบ ๆ เมื่อแค่ข้อมูลเปลี่ยน
+    shownFor.current = key
     Promise.all([
       fetchRows(() => supabase.from('requisitions').select('*').gte('req_date', a).lte('req_date', b).order('id')),
       fetchRows(() => supabase.from('barchecks').select('*').gte('check_date', a).lte('check_date', b).order('id')),
@@ -74,7 +79,7 @@ export default function Dashboard({ date, setDate, onOpen }: { date: string; set
       if (r.error || c.error || rt.error || ct.error || pc.error) toast('โหลดข้อมูลแดชบอร์ดไม่ครบ ลองรีเฟรชอีกครั้ง', true)
     })
     return () => { live = false }
-  }, [a, b, pa, pb, t0, date])
+  }, [a, b, pa, pb, t0, date, tick])
 
   const byCode = useMemo(() => new Map(items.map((i) => [i.code, i])), [items])
   const barName = (id: string) => bars.find((x) => x.id === id)?.name || id
