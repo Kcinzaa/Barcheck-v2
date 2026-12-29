@@ -28,11 +28,11 @@ export default function CountImport() {
       const table: CellValue[][] = /\.xlsx$/i.test(f.name) ? await readXlsx(f) : readCsv(await f.text())
       const text = (c: CellValue | undefined) => String(c ?? '').trim()
       // หาแถวหัวตารางเอง เผื่อไฟล์ของผู้ใช้มีหัวกระดาษด้านบน
-      const head = table.findIndex((r) => r.some((c) => /รหัส|^code$/i.test(text(c))))
+      const head = table.findIndex((r) => r.some((c) => /รหัส|^(item )?code$/i.test(text(c))))
       const names = head < 0 ? [] : Array.from(table[head], text)
-      const codeCol = names.findIndex((n) => /รหัส|^code$/i.test(n))
-      let qtyCol = names.findIndex((n) => /ยอดนับ|นับจริง/.test(n))
-      if (qtyCol < 0) qtyCol = names.findIndex((n) => /สต็อกคงเหลือ|คงเหลือ|^soh$|^qty$/i.test(n))
+      const codeCol = names.findIndex((n) => /รหัส|^(item )?code$/i.test(n))
+      let qtyCol = names.findIndex((n) => /ยอดนับ|นับจริง|counted/i.test(n))
+      if (qtyCol < 0) qtyCol = names.findIndex((n) => /สต็อกคงเหลือ|คงเหลือ|stock on hand|^balance$|^soh$|^qty$/i.test(n))
       if (codeCol < 0 || qtyCol < 0) return toast('ไม่พบคอลัมน์ "รหัสสินค้า" และ "ยอดนับจริง" ในไฟล์', true)
       const known = new Set(items.map((i) => i.code))
       const out: Found = { counts: new Map(), unknown: [], bad: [] }

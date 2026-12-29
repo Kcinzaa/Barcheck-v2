@@ -1,3 +1,4 @@
+import { tr } from '../i18n/core'
 /* ส่งออก/นำเข้า Excel (.xlsx) — ความกว้างคอลัมน์พอดีเนื้อหา หัวตารางมีสี ตรึงแถวหัว มีตัวกรอง
    โหลด exceljs เมื่อใช้งานจริงเท่านั้น (dynamic import) เพื่อไม่ให้แอปหนักตอนเปิด */
 
@@ -30,11 +31,11 @@ export async function exportXlsx(file: string, sheets: Sheet[]) {
   wb.created = new Date()
 
   for (const sh of sheets) {
-    const ws = wb.addWorksheet(sh.name.slice(0, 31), { views: [{ state: 'frozen', ySplit: 1 }] })
+    const ws = wb.addWorksheet(tr(sh.name).slice(0, 31), { views: [{ state: 'frozen', ySplit: 1 }] })
     ws.columns = sh.cols.map((c, i) => {
       const body = sh.rows.reduce((m, r) => Math.max(m, c.fmt === 'money' ? textWidth(Number(r[i] ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })) : textWidth(r[i])), 0)
-      const width = Math.min(60, Math.max(c.min ?? 8, Math.ceil(Math.max(textWidth(c.header) + 4, body + 3) * 1.08)))
-      return { header: c.header, key: 'c' + i, width }
+      const width = Math.min(60, Math.max(c.min ?? 8, Math.ceil(Math.max(textWidth(tr(c.header)) + 4, body + 3) * 1.08)))
+      return { header: tr(c.header), key: 'c' + i, width }
     })
     sh.rows.forEach((r) => ws.addRow(r))
 

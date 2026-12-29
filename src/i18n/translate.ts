@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import { getLang, tr } from './core'
+import { tr } from './core'
 
 /** แปลข้อความตอนสร้าง element ของหน้าเว็บ — แปลเฉพาะสิ่งที่แสดงผล ไม่แตะ value หรือข้อมูลที่บันทึก */
 const ATTRS = ['placeholder', 'title', 'aria-label', 'alt', 'data-label']
@@ -22,7 +22,7 @@ function kids(c: unknown): unknown {
 }
 
 export function translate(type: unknown, props: any): any {
-  if (getLang() !== 'en' || !props || (typeof type !== 'string' && type !== Fragment)) return props
+  if (!props || (typeof type !== 'string' && type !== Fragment)) return props
   const next = { ...props }
   if ('children' in next) next.children = kids(next.children)
   for (const a of ATTRS) if (typeof next[a] === 'string') next[a] = tr(next[a])

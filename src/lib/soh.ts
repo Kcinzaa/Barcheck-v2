@@ -7,7 +7,9 @@ const num = (v: Cell) => Number(String(v ?? '').replace(/,/g, '')) || 0
 const round2 = (n: number) => Math.round(n * 100) / 100
 
 export function parseSoh(table: Cell[][]): SohRow[] {
-  const norm = (v: Cell) => String(v ?? '').toLowerCase().replace(/[^a-z]/g, '')
+  // หัวคอลัมน์ภาษาไทยจากไฟล์ที่ส่งออกจากระบบ ใช้ได้เหมือนหัวภาษาอังกฤษ
+  const alias: Record<string, string> = { รหัสสินค้า: 'articleno', ชื่อสินค้า: 'article', หมวดสินค้า: 'itemgroup', คงเหลือ: 'actsoh', หน่วยหลัก: 'baseunit', 'ราคา/หน่วย': 'unitprice', รวม: 'total' }
+  const norm = (v: Cell) => alias[String(v ?? '').trim()] ?? String(v ?? '').toLowerCase().replace(/[^a-z]/g, '')
   const at = table.findIndex((r) => r.some((v) => norm(v) === 'articleno') && r.some((v) => norm(v) === 'actsoh'))
   if (at < 0) throw new Error('ไม่พบหัวคอลัมน์ Article No. และ ACT SOH ในไฟล์')
   const head = table[at].map(norm)
