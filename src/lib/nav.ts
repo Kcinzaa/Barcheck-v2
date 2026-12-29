@@ -26,7 +26,7 @@ export const PAGES: NavPage[] = [
   { id: 'check', label: 'เช็คสต็อก', short: 'เช็คสต็อก', sub: 'นับของจริงเทียบกับยอดในระบบ แล้วส่งผลประจำวัน', icon: 'clipboard', group: 'work', roles: ['staff', 'admin'], needsBar: true },
   { id: 'report', label: 'BAR REPORT', short: 'Bar Report', sub: 'รายงานบาร์ประจำวันตามแบบฟอร์มกระดาษ พิมพ์ได้', icon: 'file', group: 'work', roles: ['staff', 'supervisor', 'admin'], needsBar: true },
   { id: 'produce', label: 'ผลไม้และวัตถุดิบสด', short: 'ผลไม้', sub: 'รายงานผลไม้ น้ำผลไม้ ผัก วัตถุดิบสด พร้อม Par Stock ของแต่ละเอาท์เล็ต', icon: 'layers', group: 'work', roles: ['staff', 'supervisor', 'admin'], needsBar: true },
-  { id: 'dashboard', label: 'แดชบอร์ดภาพรวม', short: 'แดชบอร์ด', sub: 'ข้อมูลทั้งระบบทุกบาร์ในหน้าเดียว — เบิกของ เช็คสต็อก BAR REPORT Book และคลัง', icon: 'home', group: 'sup', roles: ['supervisor', 'admin'] },
+  { id: 'dashboard', label: 'แดชบอร์ดภาพรวม', short: 'แดชบอร์ด', sub: 'ข้อมูลทั้งระบบทุกบาร์ในหน้าเดียว — เบิกของ เช็คสต็อก BAR REPORT Book และคลัง', icon: 'dashboard', group: 'sup', roles: ['supervisor', 'admin'] },
   { id: 'compare', label: 'เปรียบเทียบยอดเบิก', short: 'เปรียบเทียบ', sub: '', icon: 'compare', group: 'sup', roles: ['supervisor', 'admin'] },
   { id: 'cost', label: 'ต้นทุนรายเดือน', short: 'ต้นทุน', sub: 'เทียบต้นทุน ยอดขาย ของเสีย และส่วนต่างของแต่ละบาร์', icon: 'chart', group: 'sup', roles: ['supervisor', 'admin'] },
   { id: 'stock', label: 'คลังสินค้า', short: 'คลัง', sub: '', icon: 'warehouse', group: 'sup', roles: ['supervisor', 'admin'] },

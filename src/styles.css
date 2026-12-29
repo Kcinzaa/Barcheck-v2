@@ -1517,10 +1517,107 @@ table.br th, table.br tr.br-cat td { background: #e6f1f7; }
 .nv-item.on::after { position: absolute; top: 4px; right: 8px; margin: 0; font-size: 10px; }
 @media screen and (prefers-reduced-motion: no-preference) { .nv-item:hover:not(.on) { transform: translateY(-2px); } }
 @media (max-height: 999px) { .nv-foot .resort-art { display: none; } }
-@media (max-height: 759px) { .nv-foot { display: none; } }
+@media (max-height: 859px) { .nv-foot { display: none; } }
 
 /* มือถือ: กล่องแจ้งเตือนกว้างตามแถบบน ไม่ล้นขอบซ้าย */
 @media (max-width: 900px) {
   .bar-top > .al { position: static; }
   .al .al-pop { left: 12px; right: 12px; width: auto; top: calc(100% + 6px); }
 }
+
+/* =====================================================================
+   v12: มือถือ — จัดวางใหม่ทั้งชุด (≤ 900px)
+   แถบบนเตี้ย · หัวหน้าบรรทัดเดียว · ปุ่ม 2 คอลัมน์เท่ากัน · การ์ดแน่นอ่านง่าย · เมนูล่างแบบลอย
+   ===================================================================== */
+@media screen and (max-width: 900px) {
+  .app { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .app-main { padding: 10px 12px 0; }
+  .demo-banner { font-size: 10.5px; padding: 3px 8px; }
+
+  /* แถบบน */
+  .bar-top { min-height: 0; padding: calc(6px + env(safe-area-inset-top)) 12px 6px; gap: 8px; }
+  .bar-top .sky-art { opacity: .55; }
+  .top-brand { gap: 8px; min-width: 0; } .top-brand svg, .top-brand img { width: 34px; height: 34px; } .top-brand b { font-size: 20px; }
+  .al-btn { width: 38px; height: 38px; } .top-user .avatar { width: 38px; height: 38px; font-size: 15px; }
+
+  /* หัวหน้า + เลือกวันที่ */
+  .ph { padding: 0 0 8px; gap: 10px; }
+  .ph-ico { width: 34px; height: 34px; border-radius: 11px; } .ph-ico .ico { width: 18px; height: 18px; }
+  .ph-text { min-width: 0; } .ph-text h1 { font-size: 19px; line-height: 1.4; } .ph-text p { display: none; }
+  .ph-date.picker { padding: 4px; border-radius: 13px; }
+  .ph-date-pick { height: 36px; } .ph-date.picker > button { width: 36px; height: 36px; }
+  .fill .page-head { margin-bottom: 8px; gap: 6px; }
+  .fill .page-head .sub { display: none; }
+
+  /* ปุ่มคำสั่ง: 2 คอลัมน์เท่ากัน ข้อความไม่ล้น ปุ่มสุดท้ายที่เศษให้เต็มแถว */
+  .fill .page-head > .row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .fill .page-head > .row > .btn { min-width: 0; min-height: 42px; padding: 6px 8px; gap: 6px; font-size: 13.5px; line-height: 1.35; white-space: normal; text-align: center; justify-content: center; border-radius: 12px; }
+  .fill .page-head > .row > .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+  /* การ์ดบาร์ปัจจุบัน */
+  .bh { border-radius: 16px; margin-bottom: 10px; overflow: hidden; }
+  .bh-id { padding: 9px 14px; flex-wrap: nowrap; gap: 8px; } .bh-id b { font-size: 18px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bh-change { margin: 0 0 0 auto; white-space: nowrap; }
+  .bh-tasks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 8px; overflow: visible; }
+  .bh-task { flex: none; flex-direction: column; text-align: center; gap: 2px; padding: 6px 4px; min-width: 0; }
+  .bh-ti { width: 24px; height: 24px; border-radius: 8px; }
+  .bh-tt { align-items: center; max-width: 100%; } .bh-tt small { font-size: 10.5px; white-space: nowrap; } .bh-tt b { font-size: 11.5px; white-space: nowrap; }
+  .bh-all { padding: 5px 12px; gap: 10px; }
+  .bh-ring { width: 34px; height: 34px; } .bh-ring i { width: 27px; height: 27px; font-size: 11px; } .bh-ring i small { font-size: 8px; }
+  .bh-at { flex: 1; flex-direction: row; justify-content: space-between; align-items: center; } .bh-at b { font-size: 12.5px; }
+
+  /* ตัวกรองและช่องค้นหา */
+  .toolbar.row { gap: 6px; }
+  .toolbar.row > .seg { display: flex; width: 100%; } .toolbar.row > .seg button { flex: 1 0 auto; padding: 8px 8px; font-size: 13px; }
+  .toolbar.row > .sel-label { display: flex; align-items: center; gap: 8px; } .toolbar.row > .sel-label .dd-btn { flex: 1; min-height: 40px; }
+  .input, .dd-btn { min-height: 42px; }
+  .chips { margin-left: -12px; margin-right: -12px; padding: 0 12px 6px; } .chip { padding: 7px 13px; font-size: 13px; }
+
+  /* ตัวเลขสรุป 2 คอลัมน์ */
+  .fill .kpis, .fill .cr-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .fill .kpi, .fill .cr-kpis > div { min-width: 0; padding: 9px 11px; border-radius: 13px; }
+  .fill .kpi b, .fill .cr-kpis b { font-size: 17px; overflow-wrap: anywhere; }
+  .fill .kpi span, .fill .cr-kpis span, .fill .cr-kpis small { font-size: 11px; line-height: 1.45; }
+
+  /* หน้าต้นทุน / Par / ประวัติ */
+  .cr-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-items: center; }
+  .cr-bar > * { min-width: 0; width: 100%; max-width: none !important; }
+  .cr-bar > .cr-gap { display: none; }
+  .cr-bar > .seg, .cr-bar > .date-nav, .cr-bar > input { grid-column: 1 / -1; } .cr-bar > .seg button { flex: 1; }
+  .cr-bar > .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+  /* การ์ดสินค้าในคลัง: 6 คอลัมน์ ยอดคงเหลือเด่นมุมขวาบน */
+  .rtable tr:has(.c-soh) { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px 8px; padding: 11px 12px; margin-bottom: 8px; }
+  .rtable tr:has(.c-soh) > td { grid-column: span 2; }
+  .rtable tr:has(.c-soh) > td.c-name { grid-column: 1 / span 4; grid-row: 1; order: -3; font-size: 14.5px; }
+  .rtable tr:has(.c-soh) > td.c-soh { grid-column: 5 / -1; grid-row: 1 / span 2; order: -3; align-items: flex-end; justify-content: center; }
+  .rtable tr:has(.c-soh) > td.c-soh b { font-size: 22px; line-height: 1.2; }
+  .rtable tr:has(.c-soh) > td.c-code { grid-column: 1 / span 2; grid-row: 2; margin: 0; justify-content: center; }
+  .rtable tr:has(.c-soh) > td:nth-child(2), .rtable tr:has(.c-soh) > td:nth-child(4) { grid-column: span 3; flex-direction: row; gap: 5px; font-size: 12px; color: var(--muted); }
+  .rtable tr:has(.c-soh) > td:nth-child(2)::before, .rtable tr:has(.c-soh) > td:nth-child(4)::before { content: none; }
+  .rtable tr:has(.c-soh) .num-cell { min-height: 40px; padding: 6px 8px; font-size: 16px; }
+  .rtable tr:has(.c-soh) > td[data-label]::before { font-size: 10.5px; }
+  .rtable tr:has(.c-soh) > td.c-act { grid-column: 3 / span 2; grid-row: 2; justify-content: flex-end; align-items: center; gap: 4px; }
+  .rtable tr:has(.c-soh) > td.c-act .icon-btn { width: 34px; height: 34px; } .rtable tr:has(.c-soh) > td.c-act .btn { min-height: 34px; padding: 4px 8px; font-size: 12px; }
+
+  /* การ์ดผู้ใช้ */
+  .rtable tr { border-radius: 14px; }
+
+  /* เมนูล่างแบบลอย */
+  .m-nav { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); padding: 5px; border: 1px solid #fff; border-radius: 22px; box-shadow: 0 10px 30px -10px rgba(14,80,110,.45); }
+  .m-nav button { min-height: 52px; border-radius: 17px; font-size: 11px; }
+  .m-nav button.on { color: #fff; background: linear-gradient(135deg, #17b3b8, #07768f); }
+  .m-actionbar { bottom: calc(76px + env(safe-area-inset-bottom)); padding: 10px 12px 8px; }
+  .fill .cart-bar { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .toast { bottom: calc(160px + env(safe-area-inset-bottom)); }
+
+  /* เมนูเพิ่มเติม: ตาราง 3 คอลัมน์ กดง่าย */
+  .sheet .acc-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-top: 8px; }
+  .sheet .acc-list button { flex-direction: column; justify-content: center; gap: 6px; min-width: 0; min-height: 80px; padding: 10px 4px; text-align: center; font-size: 12.5px; line-height: 1.35; background: var(--soft); border-radius: 15px; border: 1px solid var(--border-s); }
+  .sheet .acc-list button.cur { border-color: var(--primary); }
+  .sheet .acc-list button:not([class]) .ico, .sheet .acc-list button.cur .ico { color: var(--primary); }
+}
+
+/* เลือกเดือน (ต้นทุนรายเดือน): ลูกศร-ชื่อเดือน-ลูกศร อยู่แถวเดียวกันเสมอ */
+.cr-month { display: flex; align-items: center; gap: 8px; } .cr-month b { min-width: 110px; text-align: center; white-space: nowrap; }
+@media screen and (max-width: 900px) { .cr-bar > .cr-month { grid-column: 1 / -1; } .cr-month b { flex: 1; } }

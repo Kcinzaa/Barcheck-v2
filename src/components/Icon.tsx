@@ -1,5 +1,6 @@
 /* ไอคอนเส้น (สไตล์เดียวกันทั้งระบบ) */
 const P: Record<string, string> = {
+  dashboard: 'M21.2 15.9A10 10 0 118 2.8M22 12A10 10 0 0012 2v10z',
   home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
   box: 'M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8',
   clipboard: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 3h6v4H9zM9 14l2 2 4-4',

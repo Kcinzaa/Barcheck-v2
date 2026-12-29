@@ -80,9 +80,11 @@ export default function CostReport() {
   return (
     <div className="sec" data-sec="cost">
       <div className="cr-bar no-print">
-        <button className="btn btn-ghost" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="เดือนก่อนหน้า"><Icon name="left" size={16} /></button>
-        <b>{monthName(month)}</b>
-        <button className="btn btn-ghost" disabled={month >= todayBkk().slice(0, 7)} onClick={() => setMonth(shiftMonth(month, 1))} aria-label="เดือนถัดไป"><Icon name="right" size={16} /></button>
+        <div className="cr-month">
+          <button className="btn btn-ghost" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="เดือนก่อนหน้า"><Icon name="left" size={16} /></button>
+          <b>{monthName(month)}</b>
+          <button className="btn btn-ghost" disabled={month >= todayBkk().slice(0, 7)} onClick={() => setMonth(shiftMonth(month, 1))} aria-label="เดือนถัดไป"><Icon name="right" size={16} /></button>
+        </div>
         <span className="cr-gap" />
         <button className="btn btn-ghost" disabled={!cur} onClick={excel}><Icon name="download" size={15} /> Excel</button>
         <button className="btn btn-primary" disabled={!cur} onClick={() => printSection('cost')}><Icon name="printer" size={15} /> พิมพ์</button>
