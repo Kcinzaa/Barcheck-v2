@@ -23,7 +23,7 @@ export default function AutoBackups() {
       <a href="/manual.html" target="_blank" rel="noreferrer">คู่มือพนักงาน 1 หน้า (พิมพ์แปะที่บาร์)</a>
       {files && (files.length
         ? <> · สำรองอัตโนมัติ {files.length} ไฟล์: {files.slice(0, 7).map((n) => <button key={n} className="link" style={{ marginRight: 8 }} onClick={() => download(n)}>{n.replace('.json', '')}</button>)}</>
-        : ' · ยังไม่มีไฟล์สำรองอัตโนมัติ (ต้องรัน supabase/migration_auto.sql)')}
+        : ' · ยังไม่มีไฟล์สำรองอัตโนมัติ (ระบบสำรองทุกคืน ตี 2)')}
     </p>
   )
 }

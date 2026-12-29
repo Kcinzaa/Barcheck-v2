@@ -1,3 +1,16 @@
+# Branch `neon`: ฐานข้อมูลย้ายไป Neon
+
+หัวข้อ Supabase ด้านล่างเป็นของระบบเดิม (branch `main`) ใน branch นี้:
+
+- หน้าเว็บเรียก `/api/db` (`server/`) สิทธิ์ยังคุมด้วย policy เดิมใน `supabase/*.sql`
+- สร้างฐานข้อมูลครั้งแรก: `vercel env run -e preview -- node scripts/apply.mjs`
+- คัดลอกข้อมูลจาก Supabase: ดูหัวไฟล์ `scripts/copy-from-supabase.mjs`
+- เทสต์ `npm test` · ลองในเครื่อง `npm run build` แล้ว `npx vite-node scripts/dev-local.ts`
+- LINE และสำรองข้อมูล: `/api/line` เรียกตามเวลาโดย `.github/workflows/cron.yml`
+- ตัวแปรบน Vercel: `DATABASE_URL`, `CRON_KEY`, `LINE_TOKEN`, `LINE_CHANNEL_SECRET`
+
+---
+
 # Barcheck · KATATHANI (React + Vite + Supabase)
 
 เว็บที่ใช้งานจริง: **https://barcheck-flame.vercel.app**

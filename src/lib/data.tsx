@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import type { Session } from '@supabase/supabase-js'
+import type { Session } from './apiClient'
 import { supabase } from './supabase'
 import { loadPars } from './par'
 import type { Bar, Item, Profile } from '../types'

@@ -1,0 +1,27 @@
+# ตัวตั้งเวลา (แทน pg_cron ของ Supabase) — เวลาเป็น UTC และ GitHub อาจช้าได้หลายนาที
+# ตั้งครั้งเดียว: Repo → Settings → Secrets and variables → Actions → Secrets → CRON_KEY
+name: Scheduled jobs
+on:
+  schedule:
+    - cron: '0 13 * * *'     # สรุปประจำวัน 20:00 น.
+    - cron: '7 1-13 * * *'   # แจ้งด่วน ทุกชั่วโมง 08:00–20:00 น.
+    - cron: '0 19 * * *'     # สำรองข้อมูล 02:00 น.
+  workflow_dispatch:
+    inputs:
+      type:
+        type: choice
+        options: [urgent, backup, daily]
+        default: backup
+permissions: {}
+jobs:
+  call:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          CRON_KEY: ${{ secrets.CRON_KEY }}
+          JOB: ${{ inputs.type || (github.event.schedule == '0 13 * * *' && 'daily') || (github.event.schedule == '0 19 * * *' && 'backup') || 'urgent' }}
+          SITE: ${{ vars.SITE_URL || 'https://barcheck-flame.vercel.app' }}
+        run: |
+          curl --fail-with-body -sS -m 90 -X POST "$SITE/api/line" \
+            -H 'content-type: application/json' -H "x-cron-key: $CRON_KEY" \
+            --data "{\"type\":\"$JOB\"}"

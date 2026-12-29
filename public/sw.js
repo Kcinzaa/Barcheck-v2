@@ -40,8 +40,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request
   if (req.method !== 'GET') return
   const url = new URL(req.url)
-  // ข้อมูลจาก Supabase (อ่านอย่างเดียว) — ล้างทิ้งตอนออกจากระบบ
-  if (url.pathname.startsWith('/rest/v1/')) return e.respondWith(networkFirst(req, DATA))
+  // ข้อมูลจาก /api/ เก็บสำรองในแอปเอง (src/lib/apiClient.ts) ไม่ผ่านตรงนี้
+  if (url.pathname.startsWith('/api/')) return
   if (url.origin !== location.origin) return
   if (req.mode === 'navigate') return e.respondWith(networkFirst(req, SHELL, '/'))
   // ไฟล์ใน /assets/ ชื่อเปลี่ยนตามเนื้อหา ใช้ของที่เก็บได้เลย

@@ -11,7 +11,7 @@ import SideMenu from './components/SideMenu'
 import { ToastHost, toast } from './components/Toast'
 import { useApp } from './lib/data'
 import { DEFAULT_PAGE, MOBILE_PRIMARY, pagesFor, type PageId } from './lib/nav'
-import { configured, demo, supabase } from './lib/supabase'
+import { demo, supabase } from './lib/supabase'
 import { shiftDate, thaiDate, todayBkk } from './lib/util'
 
 /** หน้าที่ใช้ "วันที่ทำงาน" กลาง (เลือกที่หัวหน้า) */
@@ -87,14 +87,6 @@ export default function App() {
     return () => { live = false }
   }, [profile?.id, viewDate, tick])
 
-  if (!configured) {
-    return (
-      <div className="auth-shell"><div className="auth-card" style={{ textAlign: 'left' }}>
-        <h1>ยังไม่ได้ตั้งค่า Supabase</h1>
-        <p>สร้างไฟล์ <code>.env</code> จาก <code>.env.example</code> แล้วใส่ VITE_SUPABASE_URL และ VITE_SUPABASE_ANON_KEY</p>
-      </div></div>
-    )
-  }
   if (!session) return <><Login /><ToastHost /></>
   if (loading) return <div className="auth-shell"><div className="spinner" /></div>
   if (!profile || !profile.active) {
@@ -158,7 +150,7 @@ export default function App() {
           )}
         </div>
       </header>
-      {demo && <div className="demo-banner no-print">โหมดเดโม — ข้อมูลเก็บในเบราว์เซอร์นี้เท่านั้น ไม่ได้เชื่อมต่อ Supabase</div>}
+      {demo && <div className="demo-banner no-print">โหมดเดโม — ข้อมูลเก็บในเบราว์เซอร์นี้เท่านั้น ไม่ได้เชื่อมต่อฐานข้อมูล</div>}
 
       <NetBar user={uid} />
 
