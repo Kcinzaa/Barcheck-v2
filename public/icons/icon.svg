@@ -1,9 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#fbf6ed"/>
-  <g transform="translate(256 262) scale(2.35) translate(-157.5 -57.5)">
-    <circle cx="188" cy="44" r="24" fill="#F28B18"/>
-    <path d="M 108 74 Q 134 74 156 82 T 208 75 L 208 103 L 108 103 Z" fill="#F28B18"/>
-    <path d="M 108 81 Q 134 81 156 89 T 208 82 L 208 103 L 108 103 Z" fill="#6E1E28"/>
-    <path d="M 116 14 L 143 14 L 143 18 L 138 19 L 138 56 L 176 19 L 170 18 L 170 14 L 196 14 L 196 18 L 188 19 L 154 52 L 195 99 L 203 101 L 203 105 L 175 105 L 175 101 L 180 100 L 144 59 L 138 65 L 138 100 L 144 101 L 144 105 L 116 105 L 116 101 L 122 100 L 122 19 L 116 18 Z" fill="#6E1E28" stroke="#fffdf8" stroke-width="1.8" stroke-linejoin="round"/>
+  <rect width="512" height="512" rx="96" fill="#6e1e28"/>
+  <g transform="translate(256 256) scale(3.15) translate(-160 -59.5)">
+    <circle cx="188" cy="44" r="24" fill="#f28b18"/>
+    <path d="M108 74Q134 74 156 82T212 74V105H108Z" fill="#f28b18"/>
+    <path d="M108 82Q134 82 156 90T212 82V105H108Z" fill="#48121a"/>
+    <path d="M116 14L143 14L143 18L138 19L138 56L176 19L170 18L170 14L196 14L196 18L188 19L154 52L195 99L203 101L203 105L175 105L175 101L180 100L144 59L138 65L138 100L144 101L144 105L116 105L116 101L122 100L122 19L116 18Z" fill="#fbf6ed" stroke="#6e1e28" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M177 32H201L189 46Z" fill="#fbf6ed" stroke="#fbf6ed" stroke-width="3" stroke-linejoin="round"/><path d="M189 46V57M182 58H196" fill="none" stroke="#fbf6ed" stroke-width="4" stroke-linecap="round"/>
   </g>
 </svg>
