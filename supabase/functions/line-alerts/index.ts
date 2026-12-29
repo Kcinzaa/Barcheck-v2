@@ -32,8 +32,40 @@ async function fromLine(raw: string, signature: string) {
   } catch { return false }
 }
 
+// openExternalBrowser=1: เปิดในเบราว์เซอร์ของเครื่อง (ที่ล็อกอินค้างไว้) แทนเบราว์เซอร์ใน LINE
+const appUrl = () => (Deno.env.get('APP_URL') || 'https://barcheck-flame.vercel.app') + '/?openExternalBrowser=1'
+
+const text = (t: string, o: Record<string, unknown> = {}) => ({ type: 'text', text: t, wrap: true, ...o })
+const box = (layout: string, contents: unknown[], o: Record<string, unknown> = {}) => ({ type: 'box', layout, contents, ...o })
+/** ตัวเลขใหญ่: เขียวเมื่อเป็น 0, สีเตือนเมื่อมีเรื่องค้าง */
+const stat = (n: number, label: string, warn: string) => box('vertical', [
+  text(String(n), { size: 'xxl', weight: 'bold', align: 'center', color: n ? warn : '#15803d' }),
+  text(label, { size: 'xxs', align: 'center', color: '#64748b' }),
+], { flex: 1, backgroundColor: '#f1f7fa', cornerRadius: '12px', paddingAll: '10px' })
+const section = (title: string, lines: string[], color: string) => box('vertical', [
+  text(title, { size: 'sm', weight: 'bold', color }),
+  ...lines.slice(0, 12).map((l) => box('horizontal', [text('●', { size: 'xxs', color, flex: 0, gravity: 'center' }), text(l, { size: 'sm', color: '#1e293b', flex: 1 })], { spacing: 'md' })),
+  ...(lines.length > 12 ? [text(`และอีก ${lines.length - 12} รายการ`, { size: 'xs', color: '#64748b' })] : []),
+], { spacing: 'sm' })
+
+function card(title: string, sub: string, headColor: string, body: unknown[], altText: string) {
+  return {
+    type: 'flex',
+    altText: altText.slice(0, 400),
+    contents: {
+      type: 'bubble',
+      size: 'mega',
+      header: box('vertical', [text('BARCHECK · KATATHANI', { size: 'xxs', weight: 'bold', color: '#ffffffb3' }), text(title, { size: 'xl', weight: 'bold', color: '#ffffff' }), text(sub, { size: 'xs', color: '#ffffffcc' })], { backgroundColor: headColor, paddingAll: '18px', spacing: 'xs' }),
+      body: box('vertical', body, { spacing: 'lg', paddingAll: '18px' }),
+      footer: box('vertical', [{ type: 'button', style: 'primary', color: '#0a8fa8', height: 'sm', action: { type: 'uri', label: 'เปิด Barcheck', uri: appUrl() } }], { paddingAll: '14px' }),
+    },
+  }
+}
+
+const thaiToday = () => new Date().toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+
 async function summary(db: any) {
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' })
+  const today = bkkToday()
   const must = <T>(r: { error: { message: string } | null } & T) => { if (r.error) throw new Error(r.error.message); return r }
   const bars = must<any>(await db.from('bars').select('id,name').order('sort')).data as { id: string; name: string }[]
   // นับทีละบาร์ จะได้ไม่ติดเพดาน 1,000 แถว
@@ -44,12 +76,13 @@ async function summary(db: any) {
   const low = must<any>(await db.from('items').select('code', { count: 'exact', head: true }).eq('active', true).gt('soh', 0).lt('soh', 10)).count || 0
 
   const waiting = bars.map((b) => ({ b, n: books.filter((k) => k.bar_id === b.id).length })).filter((x) => x.n)
-  return [
-    `Barcheck สรุปวันที่ ${today.split('-').reverse().join('/')}`,
-    todo.length ? `\nยังไม่เช็คสต็อก ${todo.length} บาร์\n${todo.map((b) => '• ' + b.name).join('\n')}` : '\nเช็คสต็อกครบทุกบาร์แล้ว',
-    waiting.length ? `\nBook ค้างเซ็นรับ ${books.length} ใบ\n${waiting.map((x) => `• ${x.b.name} ${x.n} ใบ`).join('\n')}` : '\nไม่มี Book ค้างเซ็นรับ',
-    `\nคลังกลาง: หมด ${out} รายการ · ใกล้หมด ${low} รายการ`,
-  ].join('\n')
+  return card('สรุปประจำวัน', thaiToday(), '#07768f', [
+    box('horizontal', [stat(todo.length, 'บาร์ยังไม่เช็ค', '#c2410c'), stat(books.length, 'Book ค้างรับ', '#c2410c'), stat(out, 'ของหมดคลัง', '#dc2626')], { spacing: 'sm' }),
+    todo.length ? section('ยังไม่เช็คสต็อก', todo.map((b) => b.name), '#c2410c') : text('✓ เช็คสต็อกครบทุกบาร์แล้ว', { size: 'sm', weight: 'bold', color: '#15803d' }),
+    ...(waiting.length ? [{ type: 'separator' }, section('Book ค้างเซ็นรับ', waiting.map((x) => `${x.b.name}  ${x.n} ใบ`), '#a16207')] : []),
+    { type: 'separator' },
+    text(`คลังกลาง: หมด ${out} รายการ · ใกล้หมด ${low} รายการ`, { size: 'xs', color: '#64748b' }),
+  ], `Barcheck สรุปวันนี้: ยังไม่เช็ค ${todo.length} บาร์ · Book ค้าง ${books.length} · ของหมด ${out}`)
 }
 
 const bkkToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' })
@@ -65,8 +98,6 @@ async function all(db: any, table: string, key: string, filter: (q: any) => any 
   }
 }
 
-const listed = (title: string, lines: string[]) => lines.length ? `\n${title} ${lines.length} รายการ\n${lines.slice(0, 10).join('\n')}${lines.length > 10 ? `\nและอีก ${lines.length - 10} รายการ` : ''}` : ''
-
 /** แจ้งเฉพาะเรื่องที่ยังไม่เคยแจ้ง · เรื่องที่แก้แล้วจะถูกลืม เพื่อให้แจ้งใหม่ได้ถ้าเกิดอีก */
 async function urgent(db: any, targets: { group_id: string }[]) {
   const [items, books, bars, done] = await Promise.all([
@@ -77,8 +108,8 @@ async function urgent(db: any, targets: { group_id: string }[]) {
   ])
   const barName = new Map(bars.map((b: any) => [b.id, b.name]))
   const now = [
-    ...items.map((i: any) => ({ key: 'out:' + i.code, kind: 'out', line: '• ' + i.name })),
-    ...books.map((k: any) => ({ key: 'book:' + k.id, kind: 'book', line: `• ${barName.get(k.bar_id) ?? k.bar_id} ${k.ref_no} (${k.book_date.split('-').reverse().join('/')})` })),
+    ...items.map((i: any) => ({ key: 'out:' + i.code, kind: 'out', line: i.name })),
+    ...books.map((k: any) => ({ key: 'book:' + k.id, kind: 'book', line: `${barName.get(k.bar_id) ?? k.bar_id} ${k.ref_no} (${k.book_date.split('-').reverse().join('/')})` })),
   ]
   const before = new Set<string>(done.map((d: any) => d.key))
   const current = new Set(now.map((n) => n.key))
@@ -87,9 +118,15 @@ async function urgent(db: any, targets: { group_id: string }[]) {
 
   const fresh = now.filter((n) => !before.has(n.key))
   if (!fresh.length) return json({ ok: true, sent: 0 })
-  const text = 'Barcheck แจ้งด่วน' + listed('ของหมดคลังกลาง', fresh.filter((f) => f.kind === 'out').map((f) => f.line)) + listed('Book ค้างเซ็นรับข้ามวัน', fresh.filter((f) => f.kind === 'book').map((f) => f.line))
+  const outs = fresh.filter((f) => f.kind === 'out').map((f) => f.line)
+  const lates = fresh.filter((f) => f.kind === 'book').map((f) => f.line)
+  const message = card('แจ้งด่วน', thaiToday(), '#b45309', [
+    ...(outs.length ? [section(`ของหมดคลังกลาง ${outs.length} รายการ`, outs, '#dc2626')] : []),
+    ...(outs.length && lates.length ? [{ type: 'separator' }] : []),
+    ...(lates.length ? [section(`Book ค้างเซ็นรับข้ามวัน ${lates.length} ใบ`, lates, '#a16207')] : []),
+  ], `Barcheck แจ้งด่วน: ของหมด ${outs.length} รายการ · Book ค้าง ${lates.length} ใบ`)
   const failed: string[] = []
-  for (const t of targets) { const e = await line('push', { to: t.group_id, messages: [{ type: 'text', text }] }); if (e) failed.push(e) }
+  for (const t of targets) { const e = await line('push', { to: t.group_id, messages: [message] }); if (e) failed.push(e) }
   if (failed.length === targets.length) return json({ error: failed.join(' | ') }, 502)
   const { error } = await db.from('line_alerted').upsert(fresh.map((f) => ({ key: f.key })))
   if (error) throw new Error(error.message)
@@ -149,9 +186,9 @@ Deno.serve(async (req) => {
     if (error) throw new Error(error.message)
     if (!targets?.length) return json({ error: 'ยังไม่มีกลุ่มที่เชื่อมต่อ' }, 409)
     if (type === 'urgent') return await urgent(db, targets)
-    const text = await summary(db)
+    const message = await summary(db)
     const failed: string[] = []
-    for (const t of targets) { const e = await line('push', { to: t.group_id, messages: [{ type: 'text', text }] }); if (e) failed.push(e) }
+    for (const t of targets) { const e = await line('push', { to: t.group_id, messages: [message] }); if (e) failed.push(e) }
     return failed.length ? json({ error: failed.join(' | ') }, 502) : json({ ok: true, groups: targets.length })
   } catch (e) {
     return json({ error: (e as Error).message }, 500)

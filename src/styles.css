@@ -1518,3 +1518,9 @@ table.br th, table.br tr.br-cat td { background: #e6f1f7; }
 @media screen and (prefers-reduced-motion: no-preference) { .nv-item:hover:not(.on) { transform: translateY(-2px); } }
 @media (max-height: 999px) { .nv-foot .resort-art { display: none; } }
 @media (max-height: 759px) { .nv-foot { display: none; } }
+
+/* มือถือ: กล่องแจ้งเตือนกว้างตามแถบบน ไม่ล้นขอบซ้าย */
+@media (max-width: 900px) {
+  .bar-top > .al { position: static; }
+  .al .al-pop { left: 12px; right: 12px; width: auto; top: calc(100% + 6px); }
+}
