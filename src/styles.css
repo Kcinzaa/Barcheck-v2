@@ -1621,3 +1621,6 @@ table.br th, table.br tr.br-cat td { background: #e6f1f7; }
 /* เลือกเดือน (ต้นทุนรายเดือน): ลูกศร-ชื่อเดือน-ลูกศร อยู่แถวเดียวกันเสมอ */
 .cr-month { display: flex; align-items: center; gap: 8px; } .cr-month b { min-width: 110px; text-align: center; white-space: nowrap; }
 @media screen and (max-width: 900px) { .cr-bar > .cr-month { grid-column: 1 / -1; } .cr-month b { flex: 1; } }
+
+/* เมนูบนที่เปิดอยู่ต้องอยู่ชั้นบนสุด ฉากหลังจะบังปุ่มข้างเคียง จึงเปิดได้ทีละอัน */
+.bar-top > .al:has(.top-pop), .bar-top > .top-user:has(.top-pop) { z-index: 5; }
