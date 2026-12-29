@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { all, one, type Db } from './db.js'
 import { TABLES } from './schema.js'
 
-export interface LineEnv { LINE_TOKEN?: string; LINE_CHANNEL_SECRET?: string; CRON_KEY?: string }
+export interface LineEnv { LINE_TOKEN?: string; LINE_CHANNEL_SECRET?: string; CRON_KEY?: string; APP_URL?: string }
 type Send = (path: 'push' | 'reply', body: unknown) => Promise<string>
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -20,7 +20,39 @@ export const lineSender = (env: LineEnv): Send => async (path, body) => {
   return res.ok ? '' : `LINE ${res.status}: ${await res.text()}`
 }
 
-async function summary(db: Db) {
+// การ์ด Flex ของ LINE
+const text = (t: string, o: Record<string, unknown> = {}) => ({ type: 'text', text: t, wrap: true, ...o })
+const box = (layout: string, contents: unknown[], o: Record<string, unknown> = {}) => ({ type: 'box', layout, contents, ...o })
+const line = { type: 'separator' }
+/** ตัวเลขใหญ่: เขียวเมื่อเป็น 0, สีเตือนเมื่อมีเรื่องค้าง */
+const stat = (n: number, label: string, warn: string) => box('vertical', [
+  text(String(n), { size: 'xxl', weight: 'bold', align: 'center', color: n ? warn : '#15803d' }),
+  text(label, { size: 'xxs', align: 'center', color: '#64748b' }),
+], { flex: 1, backgroundColor: '#f1f7fa', cornerRadius: '12px', paddingAll: '10px' })
+const section = (title: string, rows: string[], color: string) => box('vertical', [
+  text(title, { size: 'sm', weight: 'bold', color }),
+  ...rows.slice(0, 12).map((r) => box('horizontal', [text('●', { size: 'xxs', color, flex: 0, gravity: 'center' }), text(r, { size: 'sm', color: '#1e293b', flex: 1 })], { spacing: 'md' })),
+  ...(rows.length > 12 ? [text(`และอีก ${rows.length - 12} รายการ`, { size: 'xs', color: '#64748b' })] : []),
+], { spacing: 'sm' })
+
+function card(env: LineEnv, title: string, headColor: string, body: unknown[], altText: string) {
+  const date = new Date().toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  // openExternalBrowser=1: เปิดในเบราว์เซอร์ของเครื่อง (ที่ล็อกอินค้างไว้) แทนเบราว์เซอร์ใน LINE
+  const uri = (env.APP_URL || 'https://barcheck-flame.vercel.app') + '/?openExternalBrowser=1'
+  return {
+    type: 'flex',
+    altText: altText.slice(0, 400),
+    contents: {
+      type: 'bubble',
+      size: 'mega',
+      header: box('vertical', [text('BARCHECK · KATATHANI', { size: 'xxs', weight: 'bold', color: '#ffffffb3' }), text(title, { size: 'xl', weight: 'bold', color: '#ffffff' }), text(date, { size: 'xs', color: '#ffffffcc' })], { backgroundColor: headColor, paddingAll: '18px', spacing: 'xs' }),
+      body: box('vertical', body, { spacing: 'lg', paddingAll: '18px' }),
+      footer: box('vertical', [{ type: 'button', style: 'primary', color: '#0a8fa8', height: 'sm', action: { type: 'uri', label: 'เปิด Barcheck', uri } }], { paddingAll: '14px' }),
+    },
+  }
+}
+
+async function summary(db: Db, env: LineEnv) {
   const today = bkkToday()
   const bars = await all<{ id: string; name: string; checked: boolean }>(db,
     'select id, name, exists (select 1 from public.barchecks c where c.bar_id = b.id and c.check_date = $1) as checked from public.bars b order by sort', [today])
@@ -29,37 +61,39 @@ async function summary(db: Db) {
     'select count(*) filter (where soh <= 0)::int as out, count(*) filter (where soh > 0 and soh < 10)::int as low from public.items where active'))!
   const todo = bars.filter((b) => !b.checked)
   const waiting = bars.map((b) => ({ b, n: books.filter((k) => k.bar_id === b.id).length })).filter((x) => x.n)
-  return [
-    `Barcheck สรุปวันที่ ${thai(today)}`,
-    todo.length ? `\nยังไม่เช็คสต็อก ${todo.length} บาร์\n${todo.map((b) => '• ' + b.name).join('\n')}` : '\nเช็คสต็อกครบทุกบาร์แล้ว',
-    waiting.length ? `\nBook ค้างเซ็นรับ ${books.length} ใบ\n${waiting.map((x) => `• ${x.b.name} ${x.n} ใบ`).join('\n')}` : '\nไม่มี Book ค้างเซ็นรับ',
-    `\nคลังกลาง: หมด ${stock.out} รายการ · ใกล้หมด ${stock.low} รายการ`,
-  ].join('\n')
+  return card(env, 'สรุปประจำวัน', '#07768f', [
+    box('horizontal', [stat(todo.length, 'บาร์ยังไม่เช็ค', '#c2410c'), stat(books.length, 'Book ค้างรับ', '#c2410c'), stat(stock.out, 'ของหมดคลัง', '#dc2626')], { spacing: 'sm' }),
+    todo.length ? section('ยังไม่เช็คสต็อก', todo.map((b) => b.name), '#c2410c') : text('✓ เช็คสต็อกครบทุกบาร์แล้ว', { size: 'sm', weight: 'bold', color: '#15803d' }),
+    ...(waiting.length ? [line, section('Book ค้างเซ็นรับ', waiting.map((x) => `${x.b.name}  ${x.n} ใบ`), '#a16207')] : []),
+    line,
+    text(`คลังกลาง: หมด ${stock.out} รายการ · ใกล้หมด ${stock.low} รายการ`, { size: 'xs', color: '#64748b' }),
+  ], `Barcheck สรุปวันนี้: ยังไม่เช็ค ${todo.length} บาร์ · Book ค้าง ${books.length} · ของหมด ${stock.out}`)
 }
 
-const listed = (title: string, lines: string[]) =>
-  lines.length ? `\n${title} ${lines.length} รายการ\n${lines.slice(0, 10).join('\n')}${lines.length > 10 ? `\nและอีก ${lines.length - 10} รายการ` : ''}` : ''
-
 /** แจ้งเฉพาะเรื่องที่ยังไม่เคยแจ้ง · เรื่องที่แก้แล้วจะถูกลืม เพื่อให้แจ้งใหม่ได้ถ้าเกิดอีก */
-async function urgent(db: Db, targets: { group_id: string }[], send: Send) {
+async function urgent(db: Db, env: LineEnv, targets: { group_id: string }[], send: Send) {
   const items = await all<{ code: string; name: string }>(db, 'select code, name from public.items where active and soh <= 0 order by code')
   const books = await all<{ id: string; ref_no: string; book_date: string; bar: string }>(db,
     `select k.id, k.ref_no, to_char(k.book_date, 'YYYY-MM-DD') as book_date, b.name as bar from public.transfer_books k
      join public.bars b on b.id = k.bar_id where k.status = 'booked' and k.book_date < $1 order by k.id`, [bkkToday()])
   const now = [
-    ...items.map((i) => ({ key: 'out:' + i.code, kind: 'out', line: '• ' + i.name })),
-    ...books.map((k) => ({ key: 'book:' + k.id, kind: 'book', line: `• ${k.bar} ${k.ref_no} (${thai(k.book_date)})` })),
+    ...items.map((i) => ({ key: 'out:' + i.code, kind: 'out', line: i.name })),
+    ...books.map((k) => ({ key: 'book:' + k.id, kind: 'book', line: `${k.bar} ${k.ref_no} (${thai(k.book_date)})` })),
   ]
   await db.tx([{ text: 'delete from public.line_alerted where key not in (select jsonb_array_elements_text($1::jsonb))', params: [JSON.stringify(now.map((n) => n.key))] }])
   const before = new Set((await all<{ key: string }>(db, 'select key from public.line_alerted')).map((d) => d.key))
   const fresh = now.filter((n) => !before.has(n.key))
   if (!fresh.length) return json({ ok: true, sent: 0 })
 
-  const text = 'Barcheck แจ้งด่วน'
-    + listed('ของหมดคลังกลาง', fresh.filter((f) => f.kind === 'out').map((f) => f.line))
-    + listed('Book ค้างเซ็นรับข้ามวัน', fresh.filter((f) => f.kind === 'book').map((f) => f.line))
+  const outs = fresh.filter((f) => f.kind === 'out').map((f) => f.line)
+  const lates = fresh.filter((f) => f.kind === 'book').map((f) => f.line)
+  const message = card(env, 'แจ้งด่วน', '#b45309', [
+    ...(outs.length ? [section(`ของหมดคลังกลาง ${outs.length} รายการ`, outs, '#dc2626')] : []),
+    ...(outs.length && lates.length ? [line] : []),
+    ...(lates.length ? [section(`Book ค้างเซ็นรับข้ามวัน ${lates.length} ใบ`, lates, '#a16207')] : []),
+  ], `Barcheck แจ้งด่วน: ของหมด ${outs.length} รายการ · Book ค้าง ${lates.length} ใบ`)
   const failed: string[] = []
-  for (const t of targets) { const e = await send('push', { to: t.group_id, messages: [{ type: 'text', text }] }); if (e) failed.push(e) }
+  for (const t of targets) { const e = await send('push', { to: t.group_id, messages: [message] }); if (e) failed.push(e) }
   if (failed.length === targets.length) return json({ error: failed.join(' | ') }, 502)
   await db.tx([{ text: 'insert into public.line_alerted (key) select jsonb_array_elements_text($1::jsonb) on conflict do nothing', params: [JSON.stringify(fresh.map((f) => f.key))] }])
   return json({ ok: true, sent: fresh.length })
@@ -106,10 +140,10 @@ export async function handleLine(req: Request, db: Db, env: LineEnv, send: Send 
     if (type === 'backup') return await backup(db)
     const targets = await all<{ group_id: string }>(db, 'select group_id from public.line_targets')
     if (!targets.length) return json({ ok: true, sent: 0, note: 'ยังไม่มีกลุ่มที่เชื่อมต่อ' })
-    if (type === 'urgent') return await urgent(db, targets, send)
-    const text = await summary(db)
+    if (type === 'urgent') return await urgent(db, env, targets, send)
+    const message = await summary(db, env)
     const failed: string[] = []
-    for (const t of targets) { const e = await send('push', { to: t.group_id, messages: [{ type: 'text', text }] }); if (e) failed.push(e) }
+    for (const t of targets) { const e = await send('push', { to: t.group_id, messages: [message] }); if (e) failed.push(e) }
     return failed.length ? json({ error: failed.join(' | ') }, 502) : json({ ok: true, groups: targets.length })
   } catch (e) {
     console.error(e)

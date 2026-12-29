@@ -144,9 +144,12 @@ describe('LINE และสำรองข้อมูล', () => {
     const body = { events: [{ type: 'join', source: { groupId: 'G1' } }] }
     await post(body, { 'x-line-signature': createHmac('sha256', 's').update(JSON.stringify(body)).digest('base64') })
     expect((await post({}, { 'x-cron-key': 'k' })).groups).toBe(1)
-    expect(sent.at(-1)[1].messages[0].text).toContain('สรุปวันที่')
+    const daily = sent.at(-1)[1].messages[0]
+    expect(daily.altText).toContain('สรุปวันนี้')
+    expect(daily.contents.footer.contents[0].action.uri).toBe('https://barcheck-flame.vercel.app/?openExternalBrowser=1')
     await query('boss', { table: 'items', op: 'insert', values: { code: 'Z0', grp: 'BEER', name: 'Gone', soh: 0 } })
     expect((await post({ type: 'urgent' }, { 'x-cron-key': 'k' })).sent).toBe(1)
+    expect(JSON.stringify(sent.at(-1)[1].messages[0])).toContain('Gone')
     expect((await post({ type: 'urgent' }, { 'x-cron-key': 'k' })).sent).toBe(0)
   })
   it('สำรองแล้วเฉพาะแอดมินเปิดได้ และไม่มีรหัสผ่านในไฟล์', async () => {
