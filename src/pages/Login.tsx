@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import { BeachBar } from '../components/Art'
 import { AppLogo } from '../components/ui'
 import { demo, supabase, usernameToEmail } from '../lib/supabase'
 import { resetDemo } from '../lib/mock'
+import { thaiDate, todayBkk } from '../lib/util'
 
 export default function Login() {
   const [user, setUser] = useState('')
@@ -18,14 +20,17 @@ export default function Login() {
   }
 
   return (
-    <div className="auth-shell">
-      <form className="auth-card" onSubmit={submit}>
-        <div className="login-brand">
-          <AppLogo size={84} />
-          <div className="wordmark">KATATHANI</div>
-          <div className="wordmark-sub">PHUKET BEACH RESORT</div>
-          <h1>Barcheck</h1>
-          <svg className="wave" width="150" height="14" viewBox="0 0 150 14" fill="none" aria-hidden><path d="M2 8c14-8 24-8 36 0s24 8 36 0 24-8 36 0 24 8 38 0" stroke="#f7981d" strokeWidth="1.6" strokeLinecap="round" /></svg>
+    <main className="bc-login">
+      <BeachBar />
+      <section className="bc-hello">
+        <p className="bc-mark">KATATHANI<span>PHUKET BEACH RESORT</span></p>
+        <h1>Barcheck</h1>
+        <p>เบิกของ เช็คสต็อก และรายงานบาร์ ครบในที่เดียว</p>
+      </section>
+      <form className="bc-card" onSubmit={submit}>
+        <div className="bc-card-head">
+          <AppLogo size={56} />
+          <div><h2>เข้าสู่ระบบ</h2><p>{thaiDate(todayBkk())}</p></div>
         </div>
         <div className="form-group">
           <label>ชื่อผู้ใช้งาน (Username)</label>
@@ -48,6 +53,6 @@ export default function Login() {
           </div>
         )}
       </form>
-    </div>
+    </main>
   )
 }

@@ -76,3 +76,57 @@ export function ResortArt() {
     </svg>
   )
 }
+
+const BOTTLES = [
+  { x: 40, h: 92, c: '#2f7d5c' }, { x: 74, h: 118, c: '#8a4b23' }, { x: 108, h: 80, c: '#b8d8e4' }, { x: 142, h: 104, c: '#6e1e28' },
+]
+
+/** หน้าล็อกอิน: บาร์ริมหาดตอนแดดบ่าย (ทะเล ต้นมะพร้าว เคาน์เตอร์ ขวด และแก้ว) */
+export function BeachBar() {
+  return (
+    <svg className="beach-bar" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" aria-hidden>
+      <defs>
+        <linearGradient id="bbsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#a9d8f0" /><stop offset=".62" stopColor="#dff0f8" /><stop offset="1" stopColor="#ffe6c4" /></linearGradient>
+        <linearGradient id="bbsea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3f9fb8" /><stop offset="1" stopColor="#7cc7d3" /></linearGradient>
+      </defs>
+      <rect width="1440" height="900" fill="url(#bbsky)" />
+      <g className="bb-sun"><circle cx="520" cy="600" r="118" fill="#ffd58a" opacity=".45" /><circle cx="520" cy="600" r="84" fill="#f7981d" /></g>
+      <g className="mo-cloud"><Cloud x={260} y={210} s={2} o={0.8} /><Cloud x={700} y={130} s={1.5} o={0.7} /><Cloud x={1210} y={190} s={2.2} o={0.75} /></g>
+      <rect y="600" width="1440" height="160" fill="url(#bbsea)" />
+      <g stroke="#fff" strokeLinecap="round" strokeWidth="3" fill="none" className="bb-glint">
+        <path d="M452 618h136M476 640h88M498 662h44" opacity=".75" />
+        <path d="M130 652h60M880 630h80M1180 668h70M330 690h50M1010 700h90" opacity=".4" />
+      </g>
+      <path d="M0 724 Q 240 700 480 720 T 960 718 T 1440 706 V900 H0Z" fill="#f3dcae" />
+      <path d="M0 724 Q 240 700 480 720 T 960 718 T 1440 706" stroke="#fff" strokeWidth="6" fill="none" opacity=".8" />
+      <g className="mo-palm">
+        <Palm x={44} y={812} h={140} lean={26} scale={1.2} />
+        <Palm x={1400} y={800} h={190} lean={40} scale={1.25} flip />
+      </g>
+      {/* เคาน์เตอร์บาร์ */}
+      <rect y="806" width="1440" height="94" fill="#8b5a34" />
+      <rect y="794" width="1440" height="18" rx="4" fill="#b57a48" />
+      <path d="M0 842h1440M0 874h1440" stroke="#6f4526" strokeWidth="3" />
+      <g className="bb-bar"><g transform="translate(150 794)">
+        {BOTTLES.map(({ x, h, c }) => (
+          <g key={x} fill={c}>
+            <rect x={x - 14} y={-h * 0.66} width="28" height={h * 0.66} rx="7" />
+            <rect x={x - 5} y={-h} width="10" height={h * 0.4} rx="2" />
+            <rect x={x - 14} y={-h * 0.44} width="28" height={h * 0.2} fill="#fbf6ed" />
+          </g>
+        ))}
+        {/* แก้วค็อกเทล */}
+        <g transform="translate(214 0)">
+          <path d="M-34 -84H34L0 -44Z" fill="#fff" opacity=".55" /><path d="M-24 -72H24L0 -44Z" fill="#f7981d" />
+          <path d="M-34 -84H34L0 -44V-4M-18 -3H18" stroke="#fff" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="14" cy="-82" r="9" fill="#e3563b" /><path d="M14 -90 L28 -112" stroke="#2f7d5c" strokeWidth="3" strokeLinecap="round" />
+        </g>
+        {/* ลูกมะพร้าว */}
+        <g transform="translate(296 -30)">
+          <circle r="30" fill="#7fae4a" /><path d="M-22 -18Q0 -30 22 -18Q0 -8 -22 -18Z" fill="#f4efd9" />
+          <path d="M6 -18 L24 -58 H40" stroke="#e3563b" strokeWidth="5" fill="none" strokeLinecap="round" />
+        </g>
+      </g></g>
+    </svg>
+  )
+}
